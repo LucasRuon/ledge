@@ -64,7 +64,10 @@ struct ShelfView: View {
             .animation(.easeOut(duration: 0.15), value: state.hovered)
         }
         .padding(6) // room for the glass edge highlight
-        .transaction { if reduceMotionSetting || systemReduceMotion { $0.animation = nil } }
+        .transaction {
+            // Also stop inner .animation(_:value:) modifiers from putting motion back.
+            if reduceMotionSetting || systemReduceMotion { $0.animation = nil; $0.disablesAnimations = true }
+        }
     }
 }
 
