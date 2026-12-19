@@ -11,12 +11,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var bag: Set<AnyCancellable> = []
     private let clipboardWatcher = ClipboardWatcher()
 
+    /// Another copy (say, /Applications and a build folder) already running: hand everything to it.
+    private var runningCopy: NSRunningApplication?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let me = NSRunningApplication.current
+        // The copy launched first stays; same instant → lower process id. Every copy agrees on the winner.
+        func launchedBefore(_ a: NSRunningApplication, _ b: NSRunningApplication) -> Bool {
+            let da = a.launchDate ?? .distantPast, db = b.launchDate ?? .distantPast
+            return da != db ? da < db : a.processIdentifier < b.processIdentifier
+        }
+        runningCopy = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .filter { $0.processIdentifier != me.processIdentifier && !$0.isTerminated && launchedBefore($0, me) }
+            .min(by: launchedBefore)
+    }
+
+    private var started = false
+    private var pendingForwards = 0
+    private var launchWindowOver = false
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard runningCopy != nil else { return startUp() }
+        // Give URLs and files that launched this copy a moment to arrive and be forwarded.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.launchWindowOver = true
+            self?.finishForwarding()
+        }
+    }
+
+    /// Quits once everything reached the running copy; takes over if forwarding failed.
+    private func finishForwarding() {
+        guard launchWindowOver, pendingForwards == 0 else { return }
+        if runningCopy?.isTerminated == true { runningCopy = nil } // it quit meanwhile: this copy runs instead
+        if runningCopy != nil { NSApp.terminate(nil) } else { startUp() }
+    }
+
+    private func startUp() {
+        guard !started else { return }
+        started = true
         NSApp.mainMenu = makeMainMenu()
         NSApp.servicesProvider = ServicesProvider(shelf: shelf)
         NSUpdateDynamicServices()
 
         shelf.onOpenSettings = { [weak self] in self?.openSettings() }
+        shelf.onAbout = { [weak self] in self?.showAbout() }
         clipboardWatcher.onDoubleCopy = { [weak self] in self?.shelf.addFromClipboard() }
         let gesture = HotKeyCenter.shared.gesture
         gesture.onDoubleTap = { [weak self] in self?.shelf.addFromClipboard() }
@@ -47,7 +86,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Files opened with Ledge (Finder's Open With, `open -a Ledge`, a Quick Action) land on the shelf;
     /// `ledge://` links run commands.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let files = urls.filter(\.isFileURL)
+        if let copy = runningCopy, !copy.isTerminated, let bundle = copy.bundleURL {
+            pendingForwards += 1
+            NSWorkspace.shared.open(urls, withApplicationAt: bundle, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.pendingForwards -= 1
+                    if error != nil {
+                        // The running copy did not take them: this copy becomes the one that runs.
+                        self.runningCopy = nil
+                        self.startUp()
+                        self.application(application, open: urls)
+                    }
+                    self.finishForwarding()
+                }
+            }
+            return
+        }
+        runningCopy = nil
+        // Temporary files (a PDF from the print dialog, for example) disappear soon: keep a copy.
+        let files = urls.filter(\.isFileURL).map { store.keepingCopyIfTemporary($0) }
         if !files.isEmpty {
             store.add(files: files, stack: prefs.stackFiles, resolveAliases: prefs.resolveAliases)
             shelf.show()
@@ -58,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        guard runningCopy == nil else { return } // never touch the running copy's data
         store.save()
         store.cleanInbox()
     }
@@ -65,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var registeredHotkey: Hotkey??
 
     private func applyPreferences() {
+        NSApp.appearance = prefs.appearance.nsAppearance
         if prefs.showMenuBarIcon { installStatusItem() } else { removeStatusItem() }
         let hotkey = prefs.hotkey
         if registeredHotkey != .some(hotkey) {
@@ -171,6 +231,9 @@ extension AppDelegate: NSMenuDelegate {
         }
         restore.isEnabled = !store.lastRemoved.isEmpty
         menu.addItem(restore)
+        menu.addItem(.separator())
+        menu.addItem(shelf.positionMenuItem())
+        menu.addItem(shelf.sizeMenuItem())
         menu.addItem(.separator())
         menu.addItem(ActionItem(String(localized: "Settings…"), symbol: "gearshape") { [weak self] in self?.openSettings() })
         menu.addItem(ActionItem(String(localized: "About Ledge"), symbol: "info.circle") { [weak self] in self?.showAbout() })

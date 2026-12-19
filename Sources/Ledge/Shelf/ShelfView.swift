@@ -16,6 +16,8 @@ struct ShelfView: View {
     let controller: ShelfController
     @AppStorage(Preferences.Key.size) private var sizeRaw = ShelfSize.regular.rawValue
     @AppStorage(Preferences.Key.previews) private var previews = true
+    @AppStorage(Preferences.Key.reduceMotion) private var reduceMotionSetting = false
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     private var size: ShelfSize { ShelfSize(rawValue: sizeRaw) ?? .regular }
 
@@ -62,6 +64,10 @@ struct ShelfView: View {
             .animation(.easeOut(duration: 0.15), value: state.hovered)
         }
         .padding(6) // room for the glass edge highlight
+        .transaction {
+            // Also stop inner .animation(_:value:) modifiers from putting motion back.
+            if reduceMotionSetting || systemReduceMotion { $0.animation = nil; $0.disablesAnimations = true }
+        }
     }
 }
 

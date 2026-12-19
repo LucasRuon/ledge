@@ -14,14 +14,14 @@ A native macOS app built with Swift, SwiftUI and Liquid Glass.
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-blue)
+![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-blue)
 ![MIT license](https://img.shields.io/badge/license-MIT-green)
 
 **[Website](https://lucasruon.github.io/ledge/)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
 
 </div>
 
-> **Status:** early preview (0.2). The name is a working title.
+> **Status:** early preview (0.3). The name is a working title.
 
 ## Why
 
@@ -36,16 +36,24 @@ the mouse button while juggling windows. Ledge gives the item somewhere to rest.
 ## Features
 
 - **Native Liquid Glass** shelf that follows you across Spaces and full-screen apps.
+- **Out of the way when empty:** hidden until you drag something, then on screen until you take
+  everything off (or hidden between drags too, if you prefer). Light, dark or system appearance.
 - **Shows up your way:** when a drag starts, next to the pointer, only at the screen
   edge, or only with a keyboard shortcut. Left or right; top, center or bottom; three sizes.
 - **Holds anything:** files and folders (by reference, so they stay where they are),
   images and file promises from apps like Photos, text snippets and web links.
 - **Stacks:** files dropped together travel together. Split or merge any time.
-- **Quick Look** previews, Open With, Show in Finder, Copy and Share.
+- **Quick Look** previews, Open With, Show in Finder, Copy and Share. Force click does what you
+  choose (Quick Look, select all, show in Finder or pin), with optional haptic feedback.
+- **Window menu** right on the shelf: position (edge × top/center/bottom) and size (small,
+  regular, large; grow with items or stay sized for three).
 - **Pin** items so they stay after you drag them out or remove everything. **⌘Z** restores.
 - **Rename, Move to… and Copy to…** right from the shelf.
 - **Many ways in:** Services menu (“Add to Ledge”), Finder's *Open With › Ledge*, drops on the
-  menu bar icon, **⌘V** on the shelf, or press **⌘C twice** anywhere (optional).
+  menu bar icon, **⌘V** on the shelf, or press **⌘C twice** anywhere (optional), photos and scans
+  from your **iPhone or iPad** (Continuity Camera), and PDFs from any **print dialog** (PDF Service).
+- **Drag out your way:** hold fn while dropping to keep (or remove) the item this once, and
+  optionally offer images as PNG or JPEG too.
 - **Recordable shortcut** to show or hide the shelf.
 - **Ignored apps** and a hold key (fn or Shift) to keep the shelf away.
 - **English and Portuguese (Brazil).** Follows macOS or your choice in Settings.

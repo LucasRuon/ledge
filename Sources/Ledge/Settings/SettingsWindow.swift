@@ -29,10 +29,12 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Tab(String(localized: "General"), systemImage: "gearshape") { GeneralSettings() }
-            Tab(String(localized: "Shelf"), systemImage: "sidebar.right") { ShelfSettings() }
-            Tab(String(localized: "Ignored Apps"), systemImage: "hand.raised") { IgnoredAppsSettings() }
+            Tab(String(localized: "Behavior"), systemImage: "slider.horizontal.3") { BehaviorSettings() }
+            Tab(String(localized: "Force Click"), systemImage: "hand.tap") { ForceClickSettings() }
+            Tab(String(localized: "Advanced"), systemImage: "gearshape.2") { AdvancedSettings() }
+            Tab(String(localized: "Extensions"), systemImage: "puzzlepiece.extension") { ExtensionsSettings() }
         }
-        .frame(width: 560, height: 520)
+        .frame(width: 580, height: 580)
     }
 }
 
@@ -40,7 +42,7 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     @AppStorage(Preferences.Key.menuBarIcon) private var menuBarIcon = true
-    @AppStorage(Preferences.Key.doubleCopy) private var doubleCopy = false
+    @AppStorage(Preferences.Key.appearance) private var appearance = AppAppearance.system.rawValue
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
     @State private var language = AppLanguage.saved()
@@ -77,8 +79,9 @@ private struct GeneralSettings: View {
                     Text("Open Ledge again from Finder or Spotlight to see Settings.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                LabeledContent(String(localized: "Show or hide the shelf")) { ShortcutRecorder() }
-                Toggle(String(localized: "Press ⌘C twice to put a copy on the shelf"), isOn: $doubleCopy)
+                Picker(String(localized: "Appearance"), selection: $appearance) {
+                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0.rawValue) }
+                }
             }
 
             Section {
@@ -119,27 +122,37 @@ private struct GeneralSettings: View {
     }
 }
 
-// MARK: - Shelf
+// MARK: - Behavior
 
-private struct ShelfSettings: View {
+private struct BehaviorSettings: View {
     @AppStorage(Preferences.Key.appear) private var appear = AppearMode.dragStart.rawValue
     @AppStorage(Preferences.Key.edge) private var edge = ShelfEdge.right.rawValue
     @AppStorage(Preferences.Key.anchor) private var anchor = ShelfAnchor.center.rawValue
     @AppStorage(Preferences.Key.size) private var size = ShelfSize.regular.rawValue
+    @AppStorage(Preferences.Key.growWithItems) private var growWithItems = true
     @AppStorage(Preferences.Key.skipKey) private var skipKey = SkipKey.function.rawValue
-    @AppStorage(Preferences.Key.removeOnDragOut) private var removeOnDragOut = true
-    @AppStorage(Preferences.Key.stackFiles) private var stackFiles = true
-    @AppStorage(Preferences.Key.previews) private var previews = true
-    @AppStorage(Preferences.Key.resolveAliases) private var resolveAliases = true
-    @AppStorage(Preferences.Key.autoHide) private var autoHide = true
+    @AppStorage(Preferences.Key.autoHide) private var autoHide = false
     @AppStorage(Preferences.Key.edgeReveal) private var edgeReveal = true
+    @State private var editingIgnored = false
 
     var body: some View {
         Form {
-            Section(String(localized: "Appearance")) {
+            Section {
                 Picker(String(localized: "Show the shelf"), selection: $appear) {
                     ForEach(AppearMode.allCases) { Text($0.title).tag($0.rawValue) }
                 }
+                Picker(String(localized: "Hold to keep the shelf away"), selection: $skipKey) {
+                    ForEach(SkipKey.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                Text("An empty shelf stays hidden until you drag something. Once it holds items, it stays on screen until you take them all off.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle(String(localized: "Hide it between drags even when it holds items"), isOn: $autoHide)
+                if autoHide {
+                    Toggle(String(localized: "Bring it back when the pointer touches the screen edge"), isOn: $edgeReveal)
+                }
+            }
+
+            Section(String(localized: "Window")) {
                 Picker(String(localized: "Screen edge"), selection: $edge) {
                     ForEach(ShelfEdge.allCases) { Text($0.title).tag($0.rawValue) }
                 }
@@ -152,18 +165,69 @@ private struct ShelfSettings: View {
                     ForEach(ShelfSize.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
-                Picker(String(localized: "Hold to keep the shelf away"), selection: $skipKey) {
-                    ForEach(SkipKey.allCases) { Text($0.title).tag($0.rawValue) }
-                }
-                Toggle(String(localized: "Hide the shelf when you are not dragging"), isOn: $autoHide)
-                if autoHide {
-                    Toggle(String(localized: "Bring it back when the pointer touches the screen edge"), isOn: $edgeReveal)
-                }
+                Toggle(String(localized: "Grow with items (otherwise sized for three)"), isOn: $growWithItems)
             }
 
-            Section(String(localized: "Items")) {
+            Section {
+                LabeledContent(String(localized: "Keyboard shortcut")) { ShortcutRecorder() }
+                LabeledContent(String(localized: "Ignored apps")) {
+                    Button(String(localized: "Edit…")) { editingIgnored = true }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $editingIgnored) {
+            VStack(spacing: 0) {
+                IgnoredAppsSettings()
+                HStack {
+                    Spacer()
+                    Button(String(localized: "Done")) { editingIgnored = false }
+                        .keyboardShortcut(.defaultAction)
+                }
+                .padding()
+            }
+            .frame(width: 460, height: 440)
+        }
+    }
+}
+
+// MARK: - Force Click
+
+private struct ForceClickSettings: View {
+    @AppStorage(Preferences.Key.forceClick) private var forceClick = ForceClickAction.quickLook.rawValue
+    @AppStorage(Preferences.Key.haptics) private var haptics = true
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(String(localized: "Force click an item to"), selection: $forceClick) {
+                    ForEach(ForceClickAction.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                Toggle(String(localized: "Haptic feedback when dropping on Ledge"), isOn: $haptics)
+                Text("Needs a Force Touch trackpad.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Advanced
+
+private struct AdvancedSettings: View {
+    @AppStorage(Preferences.Key.removeOnDragOut) private var removeOnDragOut = true
+    @AppStorage(Preferences.Key.stackFiles) private var stackFiles = true
+    @AppStorage(Preferences.Key.previews) private var previews = true
+    @AppStorage(Preferences.Key.resolveAliases) private var resolveAliases = true
+    @AppStorage(Preferences.Key.alternateFormat) private var alternateFormat = AlternateFormat.none.rawValue
+    @AppStorage(Preferences.Key.reduceMotion) private var reduceMotion = false
+    @AppStorage(Preferences.Key.doubleCopy) private var doubleCopy = false
+
+    var body: some View {
+        Form {
+            Section {
                 Toggle(String(localized: "Remove items after dragging them out"), isOn: $removeOnDragOut)
-                Text("Pinned items always stay on the shelf.")
+                Text("Hold fn while you drop to do the opposite this time. Pinned items always stay.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle(String(localized: "Group files dropped together into a stack"), isOn: $stackFiles)
                 Toggle(String(localized: "Show previews instead of file icons"), isOn: $previews)
@@ -171,11 +235,68 @@ private struct ShelfSettings: View {
             }
 
             Section {
+                Picker(String(localized: "Also offer dragged images as"), selection: $alternateFormat) {
+                    ForEach(AlternateFormat.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                Text("Offered together with the original file. The receiving app picks the type it prefers.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle(String(localized: "Press ⌘C twice to put a copy on the shelf"), isOn: $doubleCopy)
+                Toggle(String(localized: "Reduce motion"), isOn: $reduceMotion)
                 Text("Files stay where they are: Ledge keeps a reference, not a copy. If you delete the original, it is gone from the shelf too.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+// MARK: - Extensions
+
+private struct ExtensionsSettings: View {
+    @State private var pdfInstalled = Integrations.isPDFServiceInstalled
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent {
+                    Button(pdfInstalled ? String(localized: "Remove") : String(localized: "Install")) { togglePDF() }
+                } label: {
+                    Text("PDF Service")
+                    Text("Send PDFs to Ledge from any print dialog (PDF menu › Ledge).")
+                }
+                if let error { Text(error).font(.caption).foregroundStyle(.red) }
+            }
+
+            Section {
+                LabeledContent {
+                    Button(String(localized: "Keyboard Settings…")) { Integrations.openServicesSettings() }
+                } label: {
+                    Text("Services and Quick Actions")
+                    Text("Select files or text in any app and choose “Add to Ledge” from the right-click menu. Turn it on or give it a shortcut in Keyboard Settings › Services.")
+                }
+            }
+
+            Section(String(localized: "Automation")) {
+                Text("Shortcuts, scripts and launchers can use ledge:// links, for example ledge://add?text=Hello or ledge://toggle.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func togglePDF() {
+        do {
+            if pdfInstalled { try Integrations.removePDFService() } else { try Integrations.installPDFService() }
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+        pdfInstalled = Integrations.isPDFServiceInstalled
     }
 }
 

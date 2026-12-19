@@ -3,9 +3,23 @@ import Quartz
 
 /// Floating, non-activating panel: it can take clicks and keys without pulling the user out
 /// of the app they are in, and it follows them across Spaces and full-screen apps.
-final class ShelfPanel: NSPanel {
+final class ShelfPanel: NSPanel, NSServicesMenuRequestor {
     var quickLookSource: QuickLookSource?
     var onKey: ((NSEvent) -> Bool)?
+    /// Receives photos and scans from Continuity Camera ("Import from iPhone or iPad").
+    var onImport: ((NSPasteboard) -> Bool)?
+
+    override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?,
+                                 returnType: NSPasteboard.PasteboardType?) -> Any? {
+        if sendType == nil, let returnType, NSImage.imageTypes.contains(returnType.rawValue) || returnType == .pdf {
+            return self
+        }
+        return super.validRequestor(forSendType: sendType, returnType: returnType)
+    }
+
+    func readSelection(from pboard: NSPasteboard) -> Bool {
+        onImport?(pboard) ?? false
+    }
 
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 120, height: 200),

@@ -139,7 +139,54 @@ enum SelfTest {
 
         // Auto-hide defaults
         let freshPrefs = Preferences(defaults: UserDefaults(suiteName: "ledge-selftest-ah-\(UUID().uuidString)")!)
-        check(freshPrefs.autoHide && freshPrefs.edgeReveal, "the shelf hides when not dragging, and the edge brings it back, by default")
+        check(!freshPrefs.autoHide, "a shelf with items stays visible by default (hidden only when empty)")
+        check(freshPrefs.edgeReveal, "when hiding between drags is on, the edge brings the shelf back by default")
+        check(freshPrefs.appearance == .system && freshPrefs.growWithItems && freshPrefs.haptics
+              && freshPrefs.forceClick == .quickLook && freshPrefs.alternateFormat == .none,
+              "appearance, sizing, haptics, force click and image format have sensible defaults")
+
+        // Alternate image format on drag out
+        let png = temp.appendingPathComponent("pic.png")
+        let pixel = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
+                                     hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        try? pixel.representation(using: .png, properties: [:])?.write(to: png)
+        let jpegItem = AlternateFormatProvider.item(for: png, format: .jpeg)
+        check(jpegItem?.types.contains(.fileURL) == true && jpegItem?.types.contains(.init("public.jpeg")) == true,
+              "a PNG dragged out also offers JPEG, next to the file")
+        check(AlternateFormatProvider(url: png, format: .jpeg).convertedData()?.starts(with: [0xFF, 0xD8]) == true,
+              "the JPEG alternative is real JPEG data")
+        check(AlternateFormatProvider.item(for: png, format: .png) == nil, "no alternative when the file already has that format")
+        check(AlternateFormatProvider.item(for: files[1], format: .png) == nil, "non-images get no alternative")
+
+        // EXIF orientation is applied when converting (a 4×2 photo marked "rotated 90°" becomes 2×4)
+        let rotated = temp.appendingPathComponent("rotated.jpg")
+        if let dest = CGImageDestinationCreateWithURL(rotated as CFURL, "public.jpeg" as CFString, 1, nil),
+           let cg = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                     hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+                                     bitsPerPixel: 0)?.cgImage {
+            CGImageDestinationAddImage(dest, cg, [kCGImagePropertyOrientation: 6] as CFDictionary)
+            CGImageDestinationFinalize(dest)
+        }
+        let converted = AlternateFormatProvider(url: rotated, format: .png).convertedData().flatMap(NSBitmapImageRep.init(data:))
+        check(converted?.pixelsWide == 2 && converted?.pixelsHigh == 4, "converted photos keep their EXIF orientation")
+
+        // Temporary files are kept
+        let tempStore = ShelfStore(directory: temp.appendingPathComponent("tmpstore"))
+        let tmpFile = FileManager.default.temporaryDirectory.appendingPathComponent("ledge-print-\(UUID().uuidString).pdf")
+        try? Data("%PDF-1.4".utf8).write(to: tmpFile)
+        let kept = tempStore.keepingCopyIfTemporary(tmpFile)
+        check(kept.path.hasPrefix(tempStore.inbox.path) && FileManager.default.fileExists(atPath: kept.path),
+              "a temporary file (print dialog PDF) is copied into the inbox")
+        check(tempStore.keepingCopyIfTemporary(files[1]) == files[1] || !files[1].path.hasPrefix("/Users"),
+              "regular files are kept by reference")
+        // A symlink in a temporary folder: the inbox gets the real content, not a broken link
+        let tmpLink = FileManager.default.temporaryDirectory.appendingPathComponent("ledge-link-\(UUID().uuidString).pdf")
+        try? FileManager.default.createSymbolicLink(at: tmpLink, withDestinationURL: tmpFile)
+        let keptFromLink = tempStore.keepingCopyIfTemporary(tmpLink)
+        let attrs = try? FileManager.default.attributesOfItem(atPath: keptFromLink.path)
+        check(attrs?[.type] as? FileAttributeType == .typeRegular, "a temporary symlink is copied as a real file")
+        try? FileManager.default.removeItem(at: tmpLink)
+        try? FileManager.default.removeItem(at: tmpFile)
 
         // Shortcut
         let prefsSuite = "ledge-selftest-\(UUID().uuidString)"
