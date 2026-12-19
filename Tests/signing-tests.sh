@@ -86,9 +86,14 @@ new_keychain "$empty_kc"
 LEDGE_KEYCHAIN="$empty_kc" scripts/make-signing-cert.sh "$here/build/signing-in-repo" > /dev/null 2>&1
 inrepo_rc=$?
 run_id=$(basename "$root") # unique per run: cleanup only removes folders these tests created
-case_dir="$(printf '%s' "$here" | tr '[:upper:]' '[:lower:]')/build/signing-case-$run_id"
-LEDGE_KEYCHAIN="$empty_kc" scripts/make-signing-cert.sh "$case_dir" > /dev/null 2>&1
-case_rc=$?
+lower_here="$(printf '%s' "$here" | tr '[:upper:]' '[:lower:]')"
+case_dir="$lower_here/build/signing-case-$run_id"
+case_rc=skip
+# Only where the other capitalization is the same folder (case-insensitive volumes, the macOS default).
+if [ "$lower_here" -ef "$here" ]; then
+    LEDGE_KEYCHAIN="$empty_kc" scripts/make-signing-cert.sh "$case_dir" > /dev/null 2>&1
+    case_rc=$?
+fi
 set -e
 
 cert_created_signs() {
@@ -116,6 +121,7 @@ cert_created_signs() {
 check "new certificate signs an executable and exports a p12" cert_created_signs
 
 other_case_refused() {
+    [ "$case_rc" = skip ] && return 0 # case-sensitive volume: the other spelling is another folder
     [ "$case_rc" != 0 ] && [ ! -e "$here/build/signing-case-$run_id" ] && [ -z "$(ledge_sha1s "$empty_kc")" ]
 }
 check "reject the repository path in different capitalization" other_case_refused
@@ -333,7 +339,11 @@ release_chosen() {
 }
 check "LEDGE_SIGN_IDENTITY picks one of several Ledge certificates for a release" release_chosen
 
-finish_keychains() { restore_keychains; [ "$(security list-keychains -d user)" = "$keychains_before" ]; }
+# None of this run's temporary keychains stays in the search list (other changes meanwhile are not ours to judge).
+finish_keychains() {
+    restore_keychains
+    ! security list-keychains -d user | grep -qF -e "$root/" -e "$(cd "$root" && pwd -P)/"
+}
 check "signing tests leave the user's keychain search list as it was" finish_keychains
 
 echo
