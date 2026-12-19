@@ -179,6 +179,13 @@ enum SelfTest {
               "a temporary file (print dialog PDF) is copied into the inbox")
         check(tempStore.keepingCopyIfTemporary(files[1]) == files[1] || !files[1].path.hasPrefix("/Users"),
               "regular files are kept by reference")
+        // A symlink in a temporary folder: the inbox gets the real content, not a broken link
+        let tmpLink = FileManager.default.temporaryDirectory.appendingPathComponent("ledge-link-\(UUID().uuidString).pdf")
+        try? FileManager.default.createSymbolicLink(at: tmpLink, withDestinationURL: tmpFile)
+        let keptFromLink = tempStore.keepingCopyIfTemporary(tmpLink)
+        let attrs = try? FileManager.default.attributesOfItem(atPath: keptFromLink.path)
+        check(attrs?[.type] as? FileAttributeType == .typeRegular, "a temporary symlink is copied as a real file")
+        try? FileManager.default.removeItem(at: tmpLink)
         try? FileManager.default.removeItem(at: tmpFile)
 
         // Shortcut
