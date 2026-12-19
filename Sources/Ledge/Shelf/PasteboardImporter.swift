@@ -55,7 +55,8 @@ enum PasteboardImporter {
     }
 
     /// PNG for a single image, even with several resolutions (1x and 2x of the same size in points);
-    /// nil for real pages, which stay TIFF so none is lost.
+    /// nil for real pages, which stay TIFF so none is lost. (Pages with the same size in points but
+    /// different pixel sizes look exactly like resolutions of one image; those become one PNG.)
     static func pngData(fromTIFF data: Data) -> Data? {
         let reps = NSBitmapImageRep.imageReps(with: data).compactMap { $0 as? NSBitmapImageRep }
         guard let first = reps.first else { return nil }

@@ -27,7 +27,8 @@ enum SharePasteboard {
             let dataType = item.types.lazy
                 .filter { $0 != nameType && $0 != .string && $0 != .URL }
                 .compactMap { UTType($0.rawValue) }
-                .first { $0.conforms(to: .data) && !$0.conforms(to: .text) }
+                // SVG is XML (text) but still an image file.
+                .first { $0.conforms(to: .data) && (!$0.conforms(to: .text) || $0.conforms(to: .image)) }
             if let dataType, let data = item.data(forType: .init(dataType.identifier)), !data.isEmpty {
                 let name = suggested ?? (dataType.conforms(to: .image) ? String(localized: "Image") : nil)
                 // TIFF is how apps hold images in memory; PNG is smaller and opens everywhere.

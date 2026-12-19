@@ -241,8 +241,11 @@ enum SelfTest {
         let drawing = NSPasteboardItem()
         let image = NSImage(size: NSSize(width: 4, height: 4), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
         drawing.setData(image.tiffRepresentation ?? Data(), forType: .tiff)
+        let svg = NSPasteboardItem()
+        svg.setData(Data("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".utf8), forType: .init(UTType.svg.identifier))
+        svg.setString("Logo", forType: SharePasteboard.nameType)
         pasteboard.clearContents()
-        pasteboard.writeObjects([link, photo, note, script, drawing])
+        pasteboard.writeObjects([link, photo, note, script, drawing, svg])
         check(SharePasteboard.read(pasteboard, into: store), "shared items are added")
         let kinds = store.items.reversed().map { item -> String in
             switch item.content {
@@ -251,8 +254,8 @@ enum SelfTest {
             case .files: "file \(item.fileURLs.first?.lastPathComponent ?? "?")"
             }
         }
-        check(kinds == ["link https://example.com/a", "file Beach.jpeg", "text a note", "file \(String(localized: "Image")).png"],
-              "shared links, data and text keep their kind and name; TIFF becomes PNG; other schemes are ignored")
+        check(kinds == ["link https://example.com/a", "file Beach.jpeg", "text a note", "file \(String(localized: "Image")).png", "file Logo.svg"],
+              "shared links, data (SVG too) and text keep their kind and name; TIFF becomes PNG; other schemes are ignored")
 
         // A two-page TIFF stays TIFF: PNG would keep only the first page.
         let page = { (color: NSColor) -> NSBitmapImageRep in
