@@ -167,6 +167,8 @@ enum SelfTest {
                 && release(["tag_name": "v0.6.0", "html_url": "https://github.com/LucasRuon/ledge/releases.evil.example/x"]) == nil,
               "release pages outside Ledge's GitHub releases are refused")
         check(release(["tag_name": "v0.6.0-beta", "html_url": page]) == nil
+                && release(["tag_name": "v0..6.0", "html_url": page]) == nil
+                && release(["tag_name": "v6.", "html_url": page]) == nil
                 && release(["tag_name": "v0.6.0", "html_url": page, "prerelease": true]) == nil,
               "pre-releases and odd tags are ignored")
 

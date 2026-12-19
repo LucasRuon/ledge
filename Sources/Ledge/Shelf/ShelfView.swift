@@ -194,13 +194,19 @@ private struct TileAccessibility: ViewModifier {
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             .accessibilityHint(Text("Drag it out, or use the actions to open, preview or remove it."))
             .accessibilityAction { controller.open([item.id]) }
-            .accessibilityAction(named: Text("Open")) { controller.open([item.id]) }
-            .accessibilityAction(named: Text("Quick Look")) { controller.quickLook(item.id) }
-            .accessibilityAction(named: Text("Show in Finder")) { controller.reveal([item.id]) }
-            .accessibilityAction(named: Text("Copy")) { controller.copy([item.id]) }
-            .accessibilityAction(named: item.pinned ? Text("Unpin") : Text("Pin")) { store.togglePin([item.id]) }
-            .accessibilityAction(named: Text("Split Stack")) { if item.isStack { store.split(item.id) } }
-            .accessibilityAction(named: Text("Remove")) { store.remove([item.id]) }
+            .accessibilityActions {
+                Button(String(localized: "Open")) { controller.open([item.id]) }
+                Button(String(localized: "Quick Look")) { controller.quickLook(item.id) }
+                if !item.fileURLs.isEmpty {
+                    Button(String(localized: "Show in Finder")) { controller.reveal([item.id]) }
+                }
+                Button(String(localized: "Copy")) { controller.copy([item.id]) }
+                Button(item.pinned ? String(localized: "Unpin") : String(localized: "Pin")) { store.togglePin([item.id]) }
+                if item.isStack {
+                    Button(String(localized: "Split Stack")) { store.split(item.id) }
+                }
+                Button(String(localized: "Remove")) { store.remove([item.id]) }
+            }
     }
 }
 

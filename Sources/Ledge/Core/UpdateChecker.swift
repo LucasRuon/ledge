@@ -11,6 +11,7 @@ final class UpdateChecker: ObservableObject {
     static let latestReleaseAPI = URL(string: "https://api.github.com/repos/LucasRuon/ledge/releases/latest")!
     nonisolated static let releasesPage = "https://github.com/LucasRuon/ledge/releases/"
     static let interval: TimeInterval = 24 * 60 * 60
+    static let retryAfterFailure: TimeInterval = 60 * 60
 
     struct Release: Equatable {
         let version: String
@@ -44,10 +45,7 @@ final class UpdateChecker: ObservableObject {
     private func reschedule() {
         timer?.invalidate()
         timer = nil
-        guard prefs.checkForUpdates else {
-            if case .available = status {} else { status = .idle }
-            return
-        }
+        guard prefs.checkForUpdates else { return } // a manual check's result stays on screen
         let last = prefs.defaults.object(forKey: Preferences.Key.lastUpdateCheck) as? Date ?? .distantPast
         let due = max(10, Self.interval - Date().timeIntervalSince(last))
         timer = Timer.scheduledTimer(withTimeInterval: due, repeats: false) { [weak self] _ in
@@ -76,6 +74,9 @@ final class UpdateChecker: ObservableObject {
             prefs.defaults.set(Date(), forKey: Preferences.Key.lastUpdateCheck)
             status = Self.isNewer(release.version, than: currentVersion) ? .available(release) : .upToDate
         } catch {
+            // Try again in an hour, not right away: offline or GitHub down should not mean a request every few seconds.
+            prefs.defaults.set(Date().addingTimeInterval(Self.retryAfterFailure - Self.interval),
+                               forKey: Preferences.Key.lastUpdateCheck)
             status = .failed
         }
         reschedule()
@@ -90,7 +91,11 @@ final class UpdateChecker: ObservableObject {
               !page.pathComponents.contains(".."), page.standardized.absoluteString.hasPrefix(releasesPage),
               json["draft"] as? Bool != true, json["prerelease"] as? Bool != true else { return nil }
         let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-        guard !version.isEmpty, version.allSatisfy({ $0.isNumber || $0 == "." }) else { return nil }
+        // Dotted numbers only: "0.6.0" yes; "0..6.0", ".6", "6." or "0.6.0-beta" no.
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }) else {
+            return nil
+        }
         return Release(version: version, page: page)
     }
 
