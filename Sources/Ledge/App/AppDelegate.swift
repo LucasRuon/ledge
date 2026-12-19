@@ -1,0 +1,164 @@
+import AppKit
+import Combine
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let store = ShelfStore()
+    lazy var shelf = ShelfController(store: store)
+    private let prefs = Preferences.shared
+    private var statusItem: NSStatusItem?
+    private var settings: SettingsWindowController?
+    private var bag: Set<AnyCancellable> = []
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = makeMainMenu()
+        NSApp.servicesProvider = ServicesProvider(shelf: shelf)
+        NSUpdateDynamicServices()
+
+        shelf.onOpenSettings = { [weak self] in self?.openSettings() }
+        shelf.start()
+        applyPreferences()
+        prefs.changed
+            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
+            .sink { [weak self] in self?.applyPreferences() }
+            .store(in: &bag)
+
+        if !prefs.defaults.bool(forKey: Preferences.Key.welcomed) {
+            prefs.defaults.set(true, forKey: Preferences.Key.welcomed)
+            openSettings()
+        }
+    }
+
+    /// Opening the app again (Finder, Spotlight) while it runs shows Settings: the menu bar icon may be hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openSettings()
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        store.save()
+        store.cleanInbox()
+    }
+
+    private var registeredHotkey: HotkeyPreset?
+
+    private func applyPreferences() {
+        if prefs.showMenuBarIcon { installStatusItem() } else { removeStatusItem() }
+        if registeredHotkey != prefs.hotkey {
+            registeredHotkey = prefs.hotkey
+            HotKeyCenter.shared.register(prefs.hotkey) { [weak self] in self?.shelf.toggle() }
+        }
+    }
+
+    // MARK: Menu bar
+
+    private func installStatusItem() {
+        guard statusItem == nil else { return }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "tray.and.arrow.down.fill",
+                                     accessibilityDescription: "Ledge")
+        item.button?.image?.isTemplate = true
+        item.menu = makeStatusMenu()
+        statusItem = item
+    }
+
+    private func removeStatusItem() {
+        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+        statusItem = nil
+    }
+
+    private func makeStatusMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.delegate = self
+        return menu
+    }
+
+    func openSettings() {
+        if settings == nil { settings = SettingsWindowController(store: store) }
+        settings?.present()
+    }
+
+    /// Minimal main menu so standard shortcuts (⌘Q, ⌘W, copy/paste in text fields) work in Settings.
+    private func makeMainMenu() -> NSMenu {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(ActionItem(String(localized: "About Ledge")) { [weak self] in self?.showAbout() })
+        appMenu.addItem(.separator())
+        let settingsItem = ActionItem(String(localized: "Settings…")) { [weak self] in self?.openSettings() }
+        settingsItem.keyEquivalent = ","
+        appMenu.addItem(settingsItem)
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: String(localized: "Quit Ledge"), action: #selector(NSApplication.terminate(_:)),
+                                   keyEquivalent: "q"))
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: String(localized: "Edit"))
+        edit.addItem(NSMenuItem(title: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        edit.addItem(NSMenuItem(title: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        edit.addItem(NSMenuItem(title: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        edit.addItem(NSMenuItem(title: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)),
+                                keyEquivalent: "a"))
+        editItem.submenu = edit
+        main.addItem(editItem)
+
+        let windowItem = NSMenuItem()
+        let window = NSMenu(title: String(localized: "Window"))
+        window.addItem(NSMenuItem(title: String(localized: "Close"), action: #selector(NSWindow.performClose(_:)),
+                                  keyEquivalent: "w"))
+        windowItem.submenu = window
+        main.addItem(windowItem)
+        return main
+    }
+
+    func showAbout() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: NSAttributedString(string: String(localized: "A shelf for everything you drag.\nFree and open source."),
+                                         attributes: [.font: NSFont.systemFont(ofSize: 11),
+                                                      .foregroundColor: NSColor.secondaryLabelColor]),
+        ])
+    }
+}
+
+extension AppDelegate: NSMenuDelegate {
+    /// Rebuilt each time so titles and enabled states are current.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let toggle = ActionItem(shelf.isVisible ? String(localized: "Hide Shelf") : String(localized: "Show Shelf"),
+                                symbol: "sidebar.right") { [weak self] in self?.shelf.toggle() }
+        if prefs.hotkey != .none { toggle.toolTip = prefs.hotkey.title }
+        menu.addItem(toggle)
+        menu.addItem(ActionItem(String(localized: "Add from Clipboard"), symbol: "doc.on.clipboard") { [weak self] in
+            self?.shelf.addFromClipboard()
+        })
+        let restore = ActionItem(String(localized: "Restore Removed Items"), symbol: "arrow.uturn.backward") { [weak self] in
+            self?.store.restoreLastRemoved()
+        }
+        restore.isEnabled = !store.lastRemoved.isEmpty
+        menu.addItem(restore)
+        menu.addItem(.separator())
+        menu.addItem(ActionItem(String(localized: "Settings…"), symbol: "gearshape") { [weak self] in self?.openSettings() })
+        menu.addItem(ActionItem(String(localized: "About Ledge"), symbol: "info.circle") { [weak self] in self?.showAbout() })
+        menu.addItem(ActionItem(String(localized: "Quit Ledge"), symbol: "power") { NSApp.terminate(nil) })
+    }
+}
+
+/// Services menu: "Add to Ledge" for files and text selected in any app.
+final class ServicesProvider: NSObject {
+    private let shelf: ShelfController
+    init(shelf: ShelfController) { self.shelf = shelf }
+
+    @objc func addToLedge(_ pasteboard: NSPasteboard, userData: String?,
+                          error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        MainActor.assumeIsolated {
+            if PasteboardImporter.read(pasteboard, into: shelf.store, stack: shelf.prefs.stackFiles) {
+                shelf.show()
+            } else {
+                error.pointee = String(localized: "Nothing that Ledge can hold was selected.") as NSString
+            }
+        }
+    }
+}

@@ -1,0 +1,141 @@
+import AppKit
+import SwiftUI
+
+// MARK: - Dragging out
+
+/// Transparent AppKit layer over each tile. AppKit is used here because SwiftUI's drag API
+/// carries one item and does not report where it landed; a stack needs many files and
+/// "remove after dragging out" needs the outcome.
+struct TileInteraction: NSViewRepresentable {
+    let itemID: UUID
+    let controller: ShelfController
+
+    func makeNSView(context: Context) -> TileMouseView {
+        let view = TileMouseView()
+        view.itemID = itemID
+        view.controller = controller
+        return view
+    }
+
+    func updateNSView(_ view: TileMouseView, context: Context) {
+        view.itemID = itemID
+        view.controller = controller
+    }
+}
+
+final class TileMouseView: NSView, NSDraggingSource {
+    var itemID = UUID()
+    weak var controller: ShelfController?
+    private var downEvent: NSEvent?
+    private var dragging = false
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        downEvent = event
+        dragging = false
+        MainActor.assumeIsolated {
+            controller?.click(itemID, modifiers: event.modifierFlags, count: event.clickCount)
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard !dragging, let down = downEvent else { return }
+        let a = down.locationInWindow, b = event.locationInWindow
+        guard hypot(a.x - b.x, a.y - b.y) > 3 else { return }
+        dragging = true
+        MainActor.assumeIsolated { startDrag(event) }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if !dragging { MainActor.assumeIsolated { controller?.clickEnded(itemID, modifiers: event.modifierFlags) } }
+        downEvent = nil
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        MainActor.assumeIsolated { controller?.showItemMenu(for: itemID, event: event, in: self) }
+    }
+
+    @MainActor
+    private func startDrag(_ event: NSEvent) {
+        guard let controller else { return }
+        let items = controller.itemsForDrag(startingAt: itemID)
+        var dragItems: [NSDraggingItem] = []
+        var offset: CGFloat = 0
+        for item in items {
+            let image = controller.dragImage(for: item)
+            for writer in item.pasteboardWriters() {
+                let dragItem = NSDraggingItem(pasteboardWriter: writer)
+                let side = min(bounds.width, 64)
+                let frame = NSRect(x: (bounds.width - side) / 2 + offset, y: (bounds.height - side) / 2 - offset,
+                                   width: side, height: side)
+                dragItem.setDraggingFrame(frame, contents: image)
+                dragItems.append(dragItem)
+                offset = min(offset + 4, 16)
+            }
+        }
+        guard !dragItems.isEmpty else { return }
+        let session = beginDraggingSession(with: dragItems, event: event, source: self)
+        session.animatesToStartingPositionsOnCancelOrFail = true
+        session.draggingFormation = .pile
+        controller.dragOutBegan(items.map(\.id))
+    }
+
+    func draggingSession(_ session: NSDraggingSession,
+                         sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        // Inside Ledge a drag is a no-op; elsewhere the destination decides (move, copy, link).
+        context == .outsideApplication ? [.copy, .move, .link, .generic] : []
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        dragging = false
+        MainActor.assumeIsolated { controller?.dragOutEnded(operation: operation) }
+    }
+}
+
+// MARK: - Dropping in
+
+/// Root view of the panel: accepts drops anywhere on the shelf and hosts the SwiftUI content.
+final class DropTargetView: NSView {
+    weak var controller: ShelfController?
+
+    init(content: NSView) {
+        super.init(frame: .zero)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+        registerForDraggedTypes(PasteboardImporter.readableTypes)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private func isOwnDrag(_ info: NSDraggingInfo) -> Bool {
+        (info.draggingSource as? NSView)?.window === window
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard !isOwnDrag(sender) else { return [] }
+        MainActor.assumeIsolated { controller?.setDropTargeted(true) }
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        isOwnDrag(sender) ? [] : .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        MainActor.assumeIsolated { controller?.setDropTargeted(false) }
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        MainActor.assumeIsolated {
+            controller?.setDropTargeted(false)
+            return controller?.accept(sender.draggingPasteboard) ?? false
+        }
+    }
+}

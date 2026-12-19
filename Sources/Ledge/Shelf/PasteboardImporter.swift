@@ -1,0 +1,89 @@
+import AppKit
+import UniformTypeIdentifiers
+
+/// Turns whatever is on a pasteboard (a drop, the clipboard, a Services request) into shelf items.
+@MainActor
+enum PasteboardImporter {
+    static let readableTypes: [NSPasteboard.PasteboardType] =
+        [.fileURL, .URL, .string, .png, .tiff, .pdf] + NSFilePromiseReceiver.readableDraggedTypes.map { .init($0) }
+
+    static func canRead(_ pasteboard: NSPasteboard) -> Bool {
+        pasteboard.availableType(from: readableTypes) != nil
+    }
+
+    /// Returns true when something was (or will be, for file promises) added.
+    @discardableResult
+    static func read(_ pasteboard: NSPasteboard, into store: ShelfStore, stack: Bool) -> Bool {
+        // 1. Real files, kept by reference.
+        let fileOptions: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: fileOptions) as? [URL], !urls.isEmpty {
+            return !store.add(files: urls, stack: stack).isEmpty
+        }
+
+        // 2. Files that only exist once written (Photos, Mail attachments, some browsers).
+        if let promises = pasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver],
+           !promises.isEmpty {
+            receive(promises, into: store, stack: stack)
+            return true
+        }
+
+        // Styled text from editors also carries a PDF or image rendering; it is still text.
+        if pasteboard.availableType(from: [.rtf, .rtfd]) != nil, let text = pasteboard.string(forType: .string) {
+            return store.add(text: text) != nil
+        }
+
+        // 3. Image or PDF data without a file.
+        for (type, uti) in [(NSPasteboard.PasteboardType.png, UTType.png), (.tiff, .tiff), (.pdf, .pdf)] {
+            guard let data = pasteboard.data(forType: type) else { continue }
+            // TIFF is what most apps put on the pasteboard; PNG is smaller and opens everywhere.
+            if uti == .tiff, let png = pngData(fromTIFF: data) {
+                return store.add(data: png, type: .png, suggestedName: String(localized: "Image")) != nil
+            }
+            return store.add(data: data, type: uti, suggestedName: String(localized: "Image")) != nil
+        }
+
+        // 4. Web links, then plain text.
+        if let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL], let url = urls.first,
+           url.scheme?.hasPrefix("http") == true {
+            store.add(link: url)
+            return true
+        }
+        if let text = pasteboard.string(forType: .string) {
+            return store.add(text: text) != nil
+        }
+        return false
+    }
+
+    private static func pngData(fromTIFF data: Data) -> Data? {
+        NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])
+    }
+
+    private static let promiseQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.qualityOfService = .userInitiated
+        return queue
+    }()
+
+    private static func receive(_ promises: [NSFilePromiseReceiver], into store: ShelfStore, stack: Bool) {
+        let folder = store.inbox.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var received: [URL] = []
+        for promise in promises {
+            for _ in promise.fileNames.isEmpty ? [""] : promise.fileNames { group.enter() }
+            promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: promiseQueue) { url, error in
+                if error == nil {
+                    lock.lock(); received.append(url); lock.unlock()
+                }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) {
+            MainActor.assumeIsolated {
+                let urls = received.sorted { $0.lastPathComponent < $1.lastPathComponent }
+                if !urls.isEmpty { store.add(files: urls, stack: stack) }
+            }
+        }
+    }
+}

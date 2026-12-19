@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-pt="Ledge — Uma prateleira para tudo o que você arrasta no Mac">Ledge — A shelf for everything you drag on your Mac</title>
+  <meta name="description" content="Park files, text and links at the edge of your screen while you get where you are going. Free and open source for macOS.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="images/icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="language.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar glass">
+      <a href="#top" class="brand"><img src="images/icon.png" width="32" height="32" alt="">Ledge</a>
+      <nav>
+        <a href="#how" data-pt="Como funciona">How it works</a>
+        <a href="#features" data-pt="Recursos">Features</a>
+        <a href="#install" data-pt="Instalação">Install</a>
+      </nav>
+      <div id="language" role="group" aria-label="Language" hidden>
+        <button type="button" value="en" lang="en" title="English" aria-pressed="true">EN</button>
+        <button type="button" value="pt" lang="pt-BR" title="Português" aria-pressed="false">PT</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="wrap hero">
+      <div class="intro">
+        <p class="eyebrow" data-pt="Para macOS 26 ou mais recente">For macOS 26 and later</p>
+        <h1><span data-pt="Arraste.">Drag.</span> <span data-pt="Solte.">Drop.</span> <span class="accent" data-pt="Vá aonde quiser.">Go anywhere.</span></h1>
+        <p class="lead" data-pt="O Ledge é uma prateleira de vidro na borda da tela. Solte arquivos, textos e links nela, troque de janela, de Space ou de app em tela cheia, e arraste tudo para fora quando chegar.">Ledge is a glass shelf at the edge of your screen. Drop files, text and links on it, switch windows, Spaces or full-screen apps, then drag everything out when you get there.</p>
+        <div class="actions">
+          <a class="download" href="https://github.com/LucasRuon/ledge/releases/latest">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+            <span data-pt="Baixar para Mac">Download for Mac</span>
+          </a>
+          <a class="text-link" href="https://github.com/LucasRuon/ledge" data-pt="Código no GitHub">Source on GitHub</a>
+        </div>
+        <p class="note" data-pt="Grátis, de código aberto e sem acesso à internet.">Free, open source and never online.</p>
+      </div>
+
+      <div class="desk" aria-hidden="true">
+        <div class="window">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <div class="file f1"></div><div class="file f2"></div><div class="file f3"></div>
+        </div>
+        <div class="shelf glass">
+          <div class="tile"><div class="stack"><b></b><b></b><b></b></div><span data-pt="3 itens">3 items</span><em>3</em></div>
+          <div class="tile"><div class="snippet" data-pt="Reunião às 15h — leve o contrato assinado">Meeting at 3 pm — bring the signed contract</div><span data-pt="Trecho">Snippet</span></div>
+          <div class="tile"><div class="link">⌁</div><span>github.com</span></div>
+          <div class="tile ghost"><div class="drop">↓</div><span data-pt="Solte aqui">Drop here</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" id="how">
+      <h2 data-pt="Como funciona">How it works</h2>
+      <ol class="steps">
+        <li class="glass">
+          <strong>1</strong>
+          <h3 data-pt="Comece a arrastar">Start dragging</h3>
+          <p data-pt="Pegue um arquivo no Finder, uma imagem no navegador ou um trecho de texto. O Ledge aparece sozinho na borda da tela.">Pick up a file in Finder, an image in your browser or a bit of text. Ledge slides in at the edge of the screen.</p>
+        </li>
+        <li class="glass">
+          <strong>2</strong>
+          <h3 data-pt="Solte na prateleira">Drop it on the shelf</h3>
+          <p data-pt="Seu mouse fica livre. Abra outra pasta, mude de Space, entre num app em tela cheia: a prateleira vai junto.">Your mouse is free again. Open another folder, change Spaces, enter a full-screen app: the shelf comes along.</p>
+        </li>
+        <li class="glass">
+          <strong>3</strong>
+          <h3 data-pt="Arraste para fora">Drag it out</h3>
+          <p data-pt="Leve o item para o destino. Vários arquivos soltos juntos viram uma pilha e saem juntos.">Pull the item into its destination. Files dropped together form a stack and leave together.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="wrap" id="features">
+      <h2 data-pt="Recursos">Features</h2>
+      <div class="grid">
+        <article class="glass"><h3 data-pt="Liquid Glass nativo">Native Liquid Glass</h3><p data-pt="Feito em SwiftUI com o material de vidro do macOS 26. Combina com o sistema no modo claro e no escuro.">Built in SwiftUI with the macOS 26 glass material. It fits the system in light and dark mode.</p></article>
+        <article class="glass"><h3 data-pt="Do seu jeito">Your way</h3><p data-pt="Apareça quando um arraste começa, ao lado do ponteiro, só na borda da tela ou só com um atalho. Esquerda ou direita, topo, centro ou base.">Show up when a drag starts, next to the pointer, only at the screen edge or only with a shortcut. Left or right, top, center or bottom.</p></article>
+        <article class="glass"><h3 data-pt="Pilhas">Stacks</h3><p data-pt="Arquivos soltos juntos viram uma pilha. Separe quando precisar de um só, ou junte itens soltos.">Files dropped together become a stack. Split it when you need just one, or merge loose items.</p></article>
+        <article class="glass"><h3 data-pt="Visualização Rápida">Quick Look</h3><p data-pt="Prévias no lugar de ícones. Aperte espaço para ver qualquer item em tamanho grande.">Previews instead of icons. Press Space to see any item full size.</p></article>
+        <article class="glass"><h3 data-pt="Fixe o que importa">Pin what matters</h3><p data-pt="Itens fixados ficam na prateleira mesmo depois de arrastados ou de “Remover tudo”. ⌘Z traz de volta o que você tirou.">Pinned items stay put after you drag them out or remove everything. ⌘Z brings back what you removed.</p></article>
+        <article class="glass"><h3 data-pt="Por referência">By reference</h3><p data-pt="Arquivos continuam onde estão. O Ledge segue o arquivo mesmo se você renomear ou mover.">Files stay where they are. Ledge follows a file even if you rename or move it.</p></article>
+        <article class="glass"><h3 data-pt="Menu Serviços e área de transferência">Services and clipboard</h3><p data-pt="Selecione algo em qualquer app e escolha “Adicionar ao Ledge”, ou cole com ⌘V na prateleira.">Select something in any app and choose “Add to Ledge”, or paste with ⌘V on the shelf.</p></article>
+        <article class="glass"><h3 data-pt="Apps ignorados">Ignored apps</h3><p data-pt="Escolha apps em que a prateleira não deve aparecer, ou segure fn durante o arraste.">Pick apps where the shelf should stay away, or hold fn while you drag.</p></article>
+        <article class="glass"><h3 data-pt="Inglês e português">English and Portuguese</h3><p data-pt="Segue o idioma do macOS ou o que você escolher em Ajustes.">Follows your macOS language, or the one you choose in Settings.</p></article>
+      </div>
+    </section>
+
+    <section class="wrap" id="install">
+      <h2 data-pt="Instalação">Install</h2>
+      <div class="split">
+        <div class="glass card">
+          <h3 data-pt="Baixe o app">Download the app</h3>
+          <p data-pt="Baixe a versão mais recente, abra o arquivo e arraste o Ledge para Aplicativos.">Get the latest release, open it and drag Ledge to Applications.</p>
+          <a class="download small" href="https://github.com/LucasRuon/ledge/releases/latest" data-pt="Versões no GitHub">Releases on GitHub</a>
+        </div>
+        <div class="glass card">
+          <h3 data-pt="Ou compile">Or build it</h3>
+          <p data-pt="Precisa do Xcode 26 ou mais recente.">Requires Xcode 26 or later.</p>
+          <pre class="terminal"><code>git clone https://github.com/LucasRuon/ledge
+cd ledge && ./scripts/build.sh --install</code></pre>
+        </div>
+      </div>
+      <p class="fine" data-pt="Requer macOS 26 Tahoe ou mais recente em um Mac com Apple Silicon.">Requires macOS 26 Tahoe or later on a Mac with Apple Silicon.</p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p><span data-pt="Licença MIT. Feito com Swift e SwiftUI.">MIT License. Made with Swift and SwiftUI.</span> · <a href="https://github.com/LucasRuon/ledge">GitHub</a></p>
+  </footer>
+</body>
+</html>

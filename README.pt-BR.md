@@ -1,0 +1,100 @@
+[English](README.md) | **Português**
+
+<div align="center">
+
+<img src="docs/images/icon.png" width="128" alt="Ícone do Ledge">
+
+# Ledge
+
+**Uma prateleira para tudo o que você arrasta.**
+
+Guarde arquivos, textos e links na borda da tela enquanto chega aonde precisa.<br>
+Um app nativo para macOS feito em Swift, SwiftUI e Liquid Glass.
+
+![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
+![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+![Versão 0.1.0](https://img.shields.io/badge/vers%C3%A3o-0.1.0-blue)
+![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
+
+**[Site](https://lucasruon.github.io/ledge/?lang=pt)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
+
+</div>
+
+> **Status:** prévia inicial (0.1). O nome é provisório.
+
+## Por quê
+
+Arrastar e soltar no Mac complica quando o destino está longe: outro Space, um app
+em tela cheia, uma pasta escondida atrás de três janelas. Você acaba segurando o
+botão do mouse enquanto troca de janela. O Ledge dá um lugar para o item descansar.
+
+1. **Comece a arrastar** qualquer coisa. O Ledge aparece na borda da tela.
+2. **Solte** na prateleira. Seu mouse fica livre.
+3. Vá aonde precisar e **arraste para fora** de novo.
+
+## Recursos
+
+- Prateleira em **Liquid Glass nativo** que acompanha você entre Spaces e apps em tela cheia.
+- **Aparece do seu jeito:** quando um arraste começa, ao lado do ponteiro, só na borda
+  da tela ou só com um atalho. Esquerda ou direita; topo, centro ou base; três tamanhos.
+- **Guarda de tudo:** arquivos e pastas (por referência, então ficam onde estão),
+  imagens e arquivos prometidos por apps como o Fotos, trechos de texto e links.
+- **Pilhas:** arquivos soltos juntos viajam juntos. Separe ou junte quando quiser.
+- **Visualização Rápida**, Abrir com, Mostrar no Finder, Copiar e Compartilhar.
+- **Fixe** itens para que fiquem depois de arrastados ou de “Remover tudo”. **⌘Z** restaura.
+- **Menu Serviços** (“Adicionar ao Ledge”) e **⌘V** para adicionar o que está copiado.
+- **Apps ignorados** e uma tecla para segurar (fn ou Shift) que mantém a prateleira longe.
+- **Inglês e português (Brasil).** Segue o macOS ou a sua escolha em Ajustes.
+- **Privado:** sem acesso à internet, sem análises, sem contas.
+
+### Teclado (com a prateleira em foco)
+
+| Tecla | Ação |
+|---|---|
+| Espaço | Visualização Rápida |
+| Return | Abrir |
+| ⌘C / ⌘V | Copiar item / adicionar da área de transferência |
+| Delete | Remover |
+| ⌘Z | Restaurar itens removidos |
+| ↑ ↓ | Mover a seleção |
+| Esc | Ocultar |
+
+O atalho global para mostrar ou ocultar a prateleira é <kbd>⌃</kbd><kbd>⌥</kbd><kbd>Espaço</kbd> por padrão.
+
+## Instalação
+
+Baixe a versão mais recente ou compile (Xcode 26 ou mais recente):
+
+```sh
+git clone https://github.com/LucasRuon/ledge
+cd ledge
+./scripts/build.sh --install   # gera build/Ledge.app e copia para /Applications
+./scripts/build.sh --test      # roda o autoteste embutido
+```
+
+## Como funciona
+
+- Um monitor global de mouse (sem permissão de Acessibilidade) percebe o botão descendo
+  em outros apps; enquanto ele fica pressionado, o Ledge confere se o *pasteboard de
+  arraste* do sistema mudou. Isso só acontece num arraste de verdade, com conteúdo.
+- A prateleira é um `NSPanel` que não ativa o app, com SwiftUI e `glassEffect`.
+- Arquivos são guardados como bookmarks e continuam funcionando depois de renomear ou mover.
+- Dados sem arquivo (uma imagem do navegador, um arquivo prometido) vão para
+  `~/Library/Application Support/Ledge/Inbox` e são apagados quando não são mais usados.
+
+## Próximos passos
+
+- Atalhos (App Intents): adicionar, obter e limpar itens.
+- Extensão de compartilhamento e Ação Rápida no Finder.
+- Gravador de atalho personalizado; renomear/mover pela prateleira.
+- Versões assinadas e notarizadas.
+
+## Créditos
+
+Inspirado na categoria de apps de prateleira do macOS. O Ledge é uma implementação
+independente e original; as notas de pesquisa estão em [docs/research](docs/research/yoink-teardown.md).
+
+## Licença
+
+[MIT](LICENSE)
