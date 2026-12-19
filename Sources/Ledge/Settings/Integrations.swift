@@ -55,6 +55,30 @@ enum Integrations {
         }
     }
 
+    static let shareExtensionID = "io.github.lucasruon.ledge.share"
+
+    /// macOS offers the share extension only while it's turned on.
+    static var isShareExtensionEnabled: Bool {
+        NSSharingService(named: NSSharingService.Name(shareExtensionID)) != nil
+    }
+
+    /// System Settings › General › Login Items & Extensions › Sharing.
+    static func openShareExtensionSettings() {
+        let candidates = [
+            "x-apple.systempreferences:com.apple.ExtensionsPreferences?extensionPointIdentifier=com.apple.share-services",
+            "x-apple.systempreferences:com.apple.LoginItems-Settings.extension",
+        ]
+        for link in candidates {
+            if let url = URL(string: link), NSWorkspace.shared.open(url) { return }
+        }
+    }
+
+    static func openShortcuts() {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.shortcuts") {
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        }
+    }
+
     /// Where the user turns "Add to Ledge" on or off and gives it a shortcut.
     static func openServicesSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts") {

@@ -14,14 +14,14 @@ Um app nativo para macOS feito em Swift, SwiftUI e Liquid Glass.
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Versão 0.4.0](https://img.shields.io/badge/vers%C3%A3o-0.4.0-blue)
+![Versão 0.5.0](https://img.shields.io/badge/vers%C3%A3o-0.5.0-blue)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 
 **[Site](https://lucasruon.github.io/ledge/?lang=pt)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
 
 </div>
 
-> **Status:** prévia inicial (0.4). O nome é provisório.
+> **Status:** prévia inicial (0.5). O nome é provisório.
 
 ## Por quê
 
@@ -60,7 +60,10 @@ botão do mouse enquanto troca de janela. O Ledge dá um lugar para o item desca
 - **Atalho personalizável** para mostrar ou ocultar a prateleira.
 - **Apps ignorados** e uma tecla para segurar (fn ou Shift) que mantém a prateleira longe.
 - **Inglês e português (Brasil).** Segue o macOS ou a sua escolha em Ajustes.
-- **Privado:** sem acesso à internet, sem análises, sem contas.
+- **VoiceOver:** cada item é lido pelo que é (arquivo, pilha, texto ou link; fixado), com abrir,
+  Visualização Rápida, mostrar no Finder, copiar, fixar, separar e remover como ações.
+- **Privado:** sem análises, sem contas, sem acesso à internet. A única exceção é uma verificação
+  diária opcional, desligada por padrão, que pergunta ao GitHub qual é a versão mais recente; o Ledge nunca instala nada sozinho.
 
 ### Teclado (com a prateleira em foco)
 
