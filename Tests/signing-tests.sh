@@ -83,9 +83,9 @@ PATH="$fakebin_login:$PATH" scripts/make-signing-cert.sh "$root/signing-login" >
 login_rc=$?
 empty_kc="$root/empty.keychain-db"
 new_keychain "$empty_kc"
-LEDGE_KEYCHAIN="$empty_kc" scripts/make-signing-cert.sh "$here/build/signing-in-repo" > /dev/null 2>&1
-inrepo_rc=$?
 run_id=$(basename "$root") # unique per run: cleanup only removes folders these tests created
+LEDGE_KEYCHAIN="$empty_kc" scripts/make-signing-cert.sh "$here/build/signing-in-repo-$run_id" > /dev/null 2>&1
+inrepo_rc=$?
 # Folders under build/ that already existed before this run are never removed.
 preexisting=" $(ls -d "$here"/build/signing-*-"$run_id" 2>/dev/null | tr '\n' ' ') "
 remove_own() { case "$preexisting" in *" $1 "*) ;; *) rm -rf "$1" ;; esac; }
@@ -114,7 +114,7 @@ cert_created_signs() {
     requirement "$root/exe" | grep -qF "certificate leaf = H\"$sha1_lower\"" || return 1
     # Reject a destination inside the repository before creating files.
     [ "$inrepo_rc" != 0 ] || return 1
-    [ ! -e "$here/build/signing-in-repo" ] || return 1
+    [ ! -e "$here/build/signing-in-repo-$run_id" ] || return 1
     [ -z "$(ledge_sha1s "$empty_kc")" ] || return 1
     # The default is the login keychain.
     [ "$login_rc" = 1 ] || return 1
