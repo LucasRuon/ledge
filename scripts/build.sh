@@ -17,18 +17,27 @@ KEYCHAIN_ARGS=()
 if [ -n "${LEDGE_SIGN_KEYCHAIN:-}" ]; then KEYCHAIN_ARGS=("$LEDGE_SIGN_KEYCHAIN"); fi
 
 choose_identity() {
-  local id
+  local id ids count
   # Without -v so the self-signed "Ledge" identity is listed; sign by SHA-1.
-  id="$(security find-identity -p codesigning ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} 2>/dev/null |
-    awk -F'"' '$2 == "Ledge" && !/EXPIRED|REVOKED/ {split($1, f, " "); print f[2]; exit}')"
+  ids="$(security find-identity -p codesigning ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} 2>/dev/null |
+    awk -F'"' '$2 == "Ledge" && !/EXPIRED|REVOKED/ {split($1, f, " "); print f[2]}' | sort -u)"
+  count="$(printf '%s' "$ids" | grep -c . || true)"
+  id="$(printf '%s\n' "$ids" | head -n 1)"
   if [ "$MODE" = "--release" ]; then
-    # Releases: only the "Ledge" certificate, even when LEDGE_SIGN_IDENTITY says otherwise.
-    if [ -z "$id" ]; then
+    # Releases: only a "Ledge" certificate, even when LEDGE_SIGN_IDENTITY says otherwise.
+    if [ "$count" -eq 0 ]; then
       echo "ERROR: releases must be signed with the \"Ledge\" certificate. Run scripts/make-signing-cert.sh." >&2
       exit 1
     fi
-    if [ -n "${LEDGE_SIGN_IDENTITY:-}" ] && [ "$LEDGE_SIGN_IDENTITY" != "$id" ] && [ "$LEDGE_SIGN_IDENTITY" != "Ledge" ]; then
-      echo "ERROR: LEDGE_SIGN_IDENTITY ($LEDGE_SIGN_IDENTITY) is not the \"Ledge\" certificate ($id)." >&2
+    if [ -n "${LEDGE_SIGN_IDENTITY:-}" ]; then
+      if printf '%s\n' "$ids" | grep -qix "$LEDGE_SIGN_IDENTITY"; then
+        echo "$LEDGE_SIGN_IDENTITY" | tr 'a-f' 'A-F'; return
+      fi
+      echo "ERROR: LEDGE_SIGN_IDENTITY ($LEDGE_SIGN_IDENTITY) is not a \"Ledge\" certificate ($(echo $ids))." >&2
+      exit 1
+    fi
+    if [ "$count" -gt 1 ]; then
+      echo "ERROR: several \"Ledge\" certificates ($(echo $ids)). Set LEDGE_SIGN_IDENTITY to the SHA-1 used for previous releases." >&2
       exit 1
     fi
     echo "$id"; return

@@ -109,7 +109,7 @@ mkdir -p "$OUT_ABS" || die "Could not create $OUT_ABS."
 # Re-check the physical folder now that it exists ("..", symlinks): the key must never land in the repository.
 OUT_REAL="$(cd "$OUT_ABS" && pwd -P)"
 case "$(lowercase "$OUT_REAL")/" in
-    "$(lowercase "$REPO")"/*) rmdir "$OUT_REAL" 2>/dev/null; die "Output folder $OUT_REAL is inside the repository. Choose an external folder." ;;
+    "$(lowercase "$REPO")"/*) die "Output folder $OUT_REAL is inside the repository. Choose an external folder." ;;
 esac
 P12="$OUT_REAL/ledge-assinatura.p12"
 PASSFILE="$OUT_REAL/ledge-assinatura-senha.txt"
