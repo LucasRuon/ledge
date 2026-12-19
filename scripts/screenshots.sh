@@ -17,14 +17,19 @@ OUT=site/images
 WORK="$(mktemp -d)"
 [ -d "$APP" ] || { echo "Ledge is not at $APP (set LEDGE_APP)." >&2; exit 1; }
 
-# Save what this script changes.
-cp "$SHELF" "$WORK/shelf.json" 2>/dev/null || echo '[]' > "$WORK/shelf.json"
+# Save what this script changes. A shelf that exists but can't be copied stops everything: never risk it.
+mkdir -p "$(dirname "$SHELF")"
+had_shelf=false
+if [ -e "$SHELF" ]; then
+  cp "$SHELF" "$WORK/shelf.json" || { echo "Could not back up $SHELF; nothing was changed." >&2; rm -rf "$WORK"; exit 1; }
+  had_shelf=true
+fi
 saved_appearance="$(defaults read "$DOMAIN" appearance 2>/dev/null || true)"
 saved_size="$(defaults read "$DOMAIN" shelfSize 2>/dev/null || true)"
 restore() {
   pkill -x Ledge 2>/dev/null || true
   sleep 1
-  cp "$WORK/shelf.json" "$SHELF"
+  if [ "$had_shelf" = true ]; then cp "$WORK/shelf.json" "$SHELF"; else rm -f "$SHELF"; fi
   if [ -n "$saved_appearance" ]; then defaults write "$DOMAIN" appearance "$saved_appearance"; else defaults delete "$DOMAIN" appearance 2>/dev/null || true; fi
   if [ -n "$saved_size" ]; then defaults write "$DOMAIN" shelfSize "$saved_size"; else defaults delete "$DOMAIN" shelfSize 2>/dev/null || true; fi
   open "$APP"
