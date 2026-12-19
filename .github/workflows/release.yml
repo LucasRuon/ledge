@@ -122,6 +122,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    # One publication at a time; each re-checks what is already out before creating anything.
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.build.outputs.version }}
@@ -135,10 +139,22 @@ jobs:
           path: dist
 
       - name: Publish release
+        id: publish
         run: |
+          skip() { echo "::notice::$1 Nothing published."; echo "published=false" >> "$GITHUB_OUTPUT"; exit 0; }
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "::error::Release $TAG already exists. Leaving it unchanged."
-            exit 1
+            skip "Release $TAG already exists (left unchanged)."
+          fi
+          # Another run may have published a newer version meanwhile: never put an older one on top.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null | sed 's/^v//' || true)
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            skip "$latest is already out and is newer than $VERSION."
+          fi
+          # The commit that publishes must still carry this version (a later commit may have bumped it).
+          git fetch -q origin main
+          head_version=$(git show origin/main:Resources/Info.plist | python3 -c 'import plistlib,sys; print(plistlib.loads(sys.stdin.buffer.read())["CFBundleShortVersionString"])')
+          if [ "$head_version" != "$VERSION" ]; then
+            skip "main is now at $head_version; its own run publishes that version instead of $VERSION."
           fi
           dmg="dist/Ledge-$VERSION.dmg"
           (cd dist && sha256sum -c "Ledge-$VERSION.dmg.sha256")
@@ -147,8 +163,10 @@ jobs:
           cat notes.md
           gh release create "$TAG" "$dmg" "$dmg.sha256" --target "$GITHUB_SHA" \
             --title "Ledge $VERSION" --notes-file notes.md --latest
+          echo "published=true" >> "$GITHUB_OUTPUT"
 
       - name: Verify published release
+        if: steps.publish.outputs.published == 'true'
         run: |
           [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG" ]
           mkdir check
