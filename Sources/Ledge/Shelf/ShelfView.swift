@@ -5,6 +5,9 @@ import SwiftUI
 @MainActor
 final class ShelfUIState: ObservableObject {
     @Published var dropTargeted = false
+    /// A drag is in progress somewhere on screen.
+    @Published var externalDrag = false
+    @Published var hovered: UUID?
 }
 
 struct ShelfView: View {
@@ -22,12 +25,22 @@ struct ShelfView: View {
                 if store.isEmpty {
                     EmptyDropHint(size: size, targeted: state.dropTargeted)
                 } else {
+                    if state.externalDrag {
+                        DropZone(size: size, targeted: state.dropTargeted)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                     ScrollView(.vertical) {
                         LazyVStack(spacing: 6) {
                             ForEach(store.items) { item in
                                 ItemTile(item: item, size: size, previews: previews,
                                          selected: store.selection.contains(item.id))
                                     .overlay { TileInteraction(itemID: item.id, controller: controller) }
+                                    .overlay(alignment: .topTrailing) {
+                                        if state.hovered == item.id {
+                                            HoverControls(item: item, store: store, controller: controller)
+                                                .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .topTrailing)))
+                                        }
+                                    }
                                     .help(item.title)
                                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                             }
@@ -45,6 +58,8 @@ struct ShelfView: View {
             .scaleEffect(state.dropTargeted ? 1.03 : 1)
             .animation(.spring(duration: 0.3), value: state.dropTargeted)
             .animation(.spring(duration: 0.35), value: store.items)
+            .animation(.spring(duration: 0.3), value: state.externalDrag)
+            .animation(.easeOut(duration: 0.15), value: state.hovered)
         }
         .padding(6) // room for the glass edge highlight
     }
@@ -65,6 +80,60 @@ private struct EmptyDropHint: View {
         }
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Extra landing spot shown on top of a non-empty shelf while something is being dragged.
+private struct DropZone: View {
+    let size: ShelfSize
+    let targeted: Bool
+
+    var body: some View {
+        Image(systemName: targeted ? "tray.and.arrow.down.fill" : "tray.and.arrow.down")
+            .font(.system(size: size.tile * 0.26, weight: .medium))
+            .symbolEffect(.bounce, value: targeted)
+            .foregroundStyle(targeted ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .frame(maxWidth: .infinity)
+            .frame(height: size.tile * 0.7)
+            .background {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .foregroundStyle(.secondary.opacity(0.6))
+            }
+            .accessibilityLabel(Text("Drop here"))
+    }
+}
+
+/// Small glass buttons on the hovered item: remove, preview (or split a stack), pin.
+private struct HoverControls: View {
+    let item: ShelfItem
+    @ObservedObject var store: ShelfStore
+    let controller: ShelfController
+
+    var body: some View {
+        VStack(spacing: 3) {
+            control("xmark", help: String(localized: "Remove")) { store.remove([item.id]) }
+            if item.isStack {
+                control("square.split.2x1", help: String(localized: "Split Stack")) { store.split(item.id) }
+            } else {
+                control("eye", help: String(localized: "Quick Look")) { controller.quickLook(item.id) }
+            }
+            control(item.pinned ? "pin.slash" : "pin", help: item.pinned ? String(localized: "Unpin") : String(localized: "Pin")) {
+                store.togglePin([item.id])
+            }
+        }
+        .padding(2)
+    }
+
+    private func control(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .bold))
+                .frame(width: 18, height: 18)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .help(help)
     }
 }
 

@@ -116,6 +116,31 @@ enum SelfTest {
         watcher.tick(now: 14, count: 7)
         check(doubles == 1, "one copy that changes the clipboard several times counts once")
 
+        // Shortcut gestures
+        let gesture = HotkeyGesture()
+        var log: [String] = []
+        gesture.onTap = { log.append("tap") }
+        gesture.onDoubleTap = { log.append("double") }
+        gesture.onLongPress = { log.append("long") }
+        gesture.press(at: 1); gesture.release(at: 1.1)
+        check(log == ["tap"], "a quick press of the shortcut is a tap")
+        gesture.press(at: 1.3); gesture.release(at: 1.35)
+        check(log == ["tap", "double"], "a second press right after is a double tap")
+        gesture.press(at: 3); gesture.press(at: 3.1); gesture.release(at: 3.8)
+        check(log == ["tap", "double", "long"], "holding the shortcut is a long press (key repeat ignored)")
+        gesture.press(at: 3.9); gesture.release(at: 4)
+        check(log.last == "tap", "a press right after a long press is a tap, not a double tap")
+
+        // Hover buttons leave the gaps between them to the item (drag can start there)
+        let tileBounds = NSRect(x: 0, y: 0, width: 92, height: 114)
+        let rects = TileMouseView.hoverButtonRects(in: tileBounds, flipped: false)
+        check(rects.count == 3 && rects[0].contains(NSPoint(x: 81, y: 103)), "the first hover button sits at the top trailing corner")
+        check(!rects.contains { $0.contains(NSPoint(x: 81, y: 92.5)) }, "the gap between hover buttons still belongs to the item")
+
+        // Auto-hide defaults
+        let freshPrefs = Preferences(defaults: UserDefaults(suiteName: "ledge-selftest-ah-\(UUID().uuidString)")!)
+        check(freshPrefs.autoHide && freshPrefs.edgeReveal, "the shelf hides when not dragging, and the edge brings it back, by default")
+
         // Shortcut
         let prefsSuite = "ledge-selftest-\(UUID().uuidString)"
         let testPrefs = Preferences(defaults: UserDefaults(suiteName: prefsSuite)!)

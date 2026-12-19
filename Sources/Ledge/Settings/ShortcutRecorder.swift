@@ -27,6 +27,8 @@ struct ShortcutRecorder: View {
                         .help(String(localized: "Clear shortcut"))
                 }
             }
+            Text("Press twice to add the clipboard. Hold to restore removed items.")
+                .font(.caption).foregroundStyle(.secondary)
             if conflict {
                 Text("Another app already uses this shortcut.")
                     .font(.caption).foregroundStyle(.red)

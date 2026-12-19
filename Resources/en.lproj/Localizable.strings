@@ -6,6 +6,7 @@
 "Another app already uses this shortcut." = "Another app already uses this shortcut.";
 "Appearance" = "Appearance";
 "Bottom" = "Bottom";
+"Bring it back when the pointer touches the screen edge" = "Bring it back when the pointer touches the screen edge";
 "Cancel" = "Cancel";
 "Center" = "Center";
 "Choose where to copy the files." = "Choose where to copy the files.";
@@ -24,6 +25,7 @@
 "General" = "General";
 "Group files dropped together into a stack" = "Group files dropped together into a stack";
 "Hide Shelf" = "Hide Shelf";
+"Hide the shelf when you are not dragging" = "Hide the shelf when you are not dragging";
 "Hold to keep the shelf away" = "Hold to keep the shelf away";
 "Ignore" = "Ignore";
 "Ignored Apps" = "Ignored Apps";
@@ -52,6 +54,7 @@
 "Pin" = "Pin";
 "Pinned items always stay on the shelf." = "Pinned items always stay on the shelf.";
 "Position" = "Position";
+"Press twice to add the clipboard. Hold to restore removed items." = "Press twice to add the clipboard. Hold to restore removed items.";
 "Press ⌘C twice to put a copy on the shelf" = "Press ⌘C twice to put a copy on the shelf";
 "Quick Look" = "Quick Look";
 "Quit Ledge" = "Quit Ledge";

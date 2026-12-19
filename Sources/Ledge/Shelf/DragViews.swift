@@ -31,9 +31,50 @@ final class TileMouseView: NSView, NSDraggingSource {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    /// Leaves the hover buttons' column (top trailing corner) to SwiftUI.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        let hovered = MainActor.assumeIsolated { controller?.isHovered(itemID) ?? false }
+        if hovered, Self.hoverButtonRects(in: bounds, flipped: isFlipped).contains(where: { $0.contains(local) }) { return nil }
+        return super.hitTest(point)
+    }
+
+    /// Frames of HoverControls' three buttons: 18 pt circles, 3 pt apart, inset 2 pt from the top trailing corner.
+    static func hoverButtonRects(in bounds: NSRect, flipped: Bool) -> [NSRect] {
+        (0..<3).map { index in
+            let top = 2 + CGFloat(index) * (18 + 3)
+            let y = flipped ? top : bounds.height - top - 18
+            return NSRect(x: bounds.width - 2 - 18, y: y, width: 18, height: 18)
+        }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        MainActor.assumeIsolated { controller?.setHovered(itemID) }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        MainActor.assumeIsolated { controller?.endHover(itemID) }
+    }
+
+    /// A firm press (Force Touch) previews the item, as in Finder.
+    override func pressureChange(with event: NSEvent) {
+        guard event.stage == 2, !forcePressed else { return }
+        forcePressed = true
+        MainActor.assumeIsolated { controller?.quickLook(itemID) }
+    }
+    private var forcePressed = false
+
     override func mouseDown(with event: NSEvent) {
         downEvent = event
         dragging = false
+        forcePressed = false
         MainActor.assumeIsolated {
             controller?.click(itemID, modifiers: event.modifierFlags, count: event.clickCount)
         }
@@ -110,9 +151,20 @@ final class DropTargetView: NSView {
             content.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         registerForDraggedTypes(PasteboardImporter.readableTypes)
+        // .activeAlways: the panel never activates the app, but it still needs enter/exit.
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func mouseEntered(with event: NSEvent) {
+        MainActor.assumeIsolated { controller?.pointerInside(true) }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        MainActor.assumeIsolated { controller?.pointerInside(false) }
+    }
 
     private func isOwnDrag(_ info: NSDraggingInfo) -> Bool {
         (info.draggingSource as? NSView)?.window === window

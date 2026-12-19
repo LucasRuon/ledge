@@ -18,6 +18,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         shelf.onOpenSettings = { [weak self] in self?.openSettings() }
         clipboardWatcher.onDoubleCopy = { [weak self] in self?.shelf.addFromClipboard() }
+        let gesture = HotKeyCenter.shared.gesture
+        gesture.onDoubleTap = { [weak self] in self?.shelf.addFromClipboard() }
+        gesture.onLongPress = { [weak self] in
+            guard let self else { return }
+            self.store.restoreLastRemoved()
+            self.shelf.show()
+        }
         shelf.start()
         applyPreferences()
         prefs.changed

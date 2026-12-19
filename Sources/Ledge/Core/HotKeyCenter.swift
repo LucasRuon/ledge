@@ -66,17 +66,35 @@ final class HotKeyCenter {
 
     private var ref: EventHotKeyRef?
     private var handler: (() -> Void)?
+    /// Tells taps, double taps and long presses apart. `handler` is the plain tap.
+    let gesture = HotkeyGesture()
+
+    private init() {
+        gesture.onTap = { [weak self] in self?.handler?() }
+    }
     private var installed = false
     private let signature: OSType = 0x4C45_4447 // "LEDG"
 
     private func installIfNeeded() {
         guard !installed else { return }
         installed = true
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { HotKeyCenter.shared.handler?() } }
+        var specs = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                     EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            // When the key actually went down or up (same clock as systemUptime), even if the
+            // main thread was busy and the events queued up.
+            let uptime = ProcessInfo.processInfo.systemUptime
+            let stamp = GetEventTime(event)
+            let now = stamp > 0 && stamp <= uptime ? stamp : uptime
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let center = HotKeyCenter.shared
+                    pressed ? center.gesture.press(at: now) : center.gesture.release(at: now)
+                }
+            }
             return noErr
-        }, 1, &spec, nil, nil)
+        }, 2, &specs, nil, nil)
     }
 
     /// Registers the shortcut, or clears it when nil. Returns false when another app already owns it.
@@ -115,5 +133,56 @@ final class HotKeyCenter {
     func resume() {
         guard ref == nil, let current, let handler else { return }
         register(current, handler: handler)
+    }
+}
+
+/// Single tap, double tap or long press of the global shortcut.
+@MainActor
+final class HotkeyGesture {
+    var onTap: (() -> Void)?
+    var onDoubleTap: (() -> Void)?
+    var onLongPress: (() -> Void)?
+    var longPressDuration: TimeInterval = 0.5
+    var doubleTapWindow: TimeInterval = 0.35
+
+    private var downAt: TimeInterval?
+    private var lastTapAt: TimeInterval = -.infinity
+    private var consumed = false
+    private var timer: Timer?
+
+    func press(at time: TimeInterval) {
+        guard downAt == nil else { return } // ignore key repeat
+        downAt = time
+        consumed = false
+        timer?.invalidate()
+        let timer = Timer(timeInterval: longPressDuration, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.fireLongPress() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func release(at time: TimeInterval) {
+        timer?.invalidate()
+        timer = nil
+        guard let down = downAt else { return }
+        downAt = nil
+        if consumed { return }
+        if time - down >= longPressDuration {
+            fireLongPress()
+        } else if time - lastTapAt <= doubleTapWindow {
+            lastTapAt = -.infinity
+            onDoubleTap?()
+        } else {
+            lastTapAt = time
+            onTap?()
+        }
+    }
+
+    private func fireLongPress() {
+        guard !consumed else { return }
+        consumed = true
+        lastTapAt = -.infinity
+        onLongPress?()
     }
 }
