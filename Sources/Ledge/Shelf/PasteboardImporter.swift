@@ -17,7 +17,7 @@ enum PasteboardImporter {
         // 1. Real files, kept by reference.
         let fileOptions: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
         if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: fileOptions) as? [URL], !urls.isEmpty {
-            return !store.add(files: urls, stack: stack).isEmpty
+            return !store.add(files: urls, stack: stack, resolveAliases: Preferences.shared.resolveAliases).isEmpty
         }
 
         // 2. Files that only exist once written (Photos, Mail attachments, some browsers).

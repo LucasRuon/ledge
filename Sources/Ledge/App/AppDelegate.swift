@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var settings: SettingsWindowController?
     private var bag: Set<AnyCancellable> = []
+    private let clipboardWatcher = ClipboardWatcher()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
@@ -16,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSUpdateDynamicServices()
 
         shelf.onOpenSettings = { [weak self] in self?.openSettings() }
+        clipboardWatcher.onDoubleCopy = { [weak self] in self?.shelf.addFromClipboard() }
         shelf.start()
         applyPreferences()
         prefs.changed
@@ -35,19 +37,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// Files opened with Ledge (Finder's Open With, `open -a Ledge`, a Quick Action) land on the shelf;
+    /// `ledge://` links run commands.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let files = urls.filter(\.isFileURL)
+        if !files.isEmpty {
+            store.add(files: files, stack: prefs.stackFiles, resolveAliases: prefs.resolveAliases)
+            shelf.show()
+        }
+        for url in urls where url.scheme?.lowercased() == "ledge" {
+            URLCommand(url)?.run(shelf: shelf)
+        }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         store.save()
         store.cleanInbox()
     }
 
-    private var registeredHotkey: HotkeyPreset?
+    private var registeredHotkey: Hotkey??
 
     private func applyPreferences() {
         if prefs.showMenuBarIcon { installStatusItem() } else { removeStatusItem() }
-        if registeredHotkey != prefs.hotkey {
-            registeredHotkey = prefs.hotkey
-            HotKeyCenter.shared.register(prefs.hotkey) { [weak self] in self?.shelf.toggle() }
+        let hotkey = prefs.hotkey
+        if registeredHotkey != .some(hotkey) {
+            registeredHotkey = .some(hotkey)
+            HotKeyCenter.shared.register(hotkey) { [weak self] in self?.shelf.toggle() }
         }
+        clipboardWatcher.isEnabled = prefs.doubleCopy
     }
 
     // MARK: Menu bar
@@ -59,6 +76,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                      accessibilityDescription: "Ledge")
         item.button?.image?.isTemplate = true
         item.menu = makeStatusMenu()
+        if let button = item.button {
+            let drop = StatusDropView(frame: button.bounds) { [weak self] pasteboard in
+                guard let self else { return false }
+                return self.shelf.accept(pasteboard, showing: true)
+            }
+            drop.autoresizingMask = [.width, .height]
+            button.addSubview(drop)
+        }
         statusItem = item
     }
 
@@ -129,7 +154,7 @@ extension AppDelegate: NSMenuDelegate {
         menu.removeAllItems()
         let toggle = ActionItem(shelf.isVisible ? String(localized: "Hide Shelf") : String(localized: "Show Shelf"),
                                 symbol: "sidebar.right") { [weak self] in self?.shelf.toggle() }
-        if prefs.hotkey != .none { toggle.toolTip = prefs.hotkey.title }
+        if let hotkey = prefs.hotkey { toggle.toolTip = hotkey.label }
         menu.addItem(toggle)
         menu.addItem(ActionItem(String(localized: "Add from Clipboard"), symbol: "doc.on.clipboard") { [weak self] in
             self?.shelf.addFromClipboard()

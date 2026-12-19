@@ -82,6 +82,51 @@ enum SelfTest {
               && pbStore.items.first?.fileURLs.first.map { FileManager.default.fileExists(atPath: $0.path) } == true,
               "inbox cleanup removes only unreferenced files")
 
+        // Aliases resolve to the original file
+        let aliasURL = temp.appendingPathComponent("alias-to-file2")
+        if let data = try? files[1].bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil) {
+            try? URL.writeBookmarkData(data, to: aliasURL)
+        }
+        let aliasStore = ShelfStore(directory: temp.appendingPathComponent("alias"))
+        aliasStore.add(files: [aliasURL], stack: false, resolveAliases: true)
+        check(aliasStore.items.first?.fileURLs.first?.lastPathComponent == "file2.txt", "an alias is replaced by its original")
+        aliasStore.add(files: [aliasURL], stack: false, resolveAliases: false)
+        check(aliasStore.items.first?.fileURLs.first?.lastPathComponent == "alias-to-file2", "aliases can be kept as they are")
+
+        // URL commands
+        check(URLCommand(URL(string: "ledge://toggle")!) == .toggle, "ledge://toggle parses")
+        check(URLCommand(URL(string: "ledge://add?text=Hi%20there")!) == .addText("Hi there"), "ledge://add?text= parses")
+        check(URLCommand(URL(string: "ledge://add?url=https://example.com")!) == .addLink(URL(string: "https://example.com")!),
+              "ledge://add?url= parses")
+        check(URLCommand(URL(string: "ledge://add?path=\(files[2].path)")!) == .addFiles([files[2]]), "ledge://add?path= parses")
+        check(URLCommand(URL(string: "ledge://add?path=/no/such/file")!) == nil, "missing paths are rejected")
+        check(URLCommand(URL(string: "ledge://add?url=file:///etc/hosts")!) == nil, "non-web links are rejected")
+        check(URLCommand(URL(string: "ledge://format-disk")!) == nil, "unknown commands are ignored")
+
+        // Double copy
+        let watcher = ClipboardWatcher()
+        var doubles = 0
+        watcher.onDoubleCopy = { doubles += 1 }
+        watcher.tick(now: 10, count: 1)
+        watcher.tick(now: 10.3, count: 2)
+        check(doubles == 1, "two copies within the window count as a double copy")
+        watcher.tick(now: 12, count: 3)
+        watcher.tick(now: 13, count: 4)
+        check(doubles == 1, "copies a second apart do not")
+        watcher.tick(now: 14, count: 7)
+        check(doubles == 1, "one copy that changes the clipboard several times counts once")
+
+        // Shortcut
+        let prefsSuite = "ledge-selftest-\(UUID().uuidString)"
+        let testPrefs = Preferences(defaults: UserDefaults(suiteName: prefsSuite)!)
+        check(testPrefs.hotkey == .defaultToggle, "the default shortcut is ⌃⌥Space")
+        testPrefs.hotkey = nil
+        check(testPrefs.hotkey == nil, "the shortcut can be cleared")
+        let custom = Hotkey(keyCode: 37, modifiers: 256 | 2048, label: "⌥⌘L")
+        testPrefs.hotkey = custom
+        check(testPrefs.hotkey == custom, "a recorded shortcut is saved")
+        UserDefaults().removePersistentDomain(forName: prefsSuite)
+
         // Language
         check(AppLanguage.system.resolve(["pt-BR"]) == .portuguese, "Portuguese macOS resolves to Portuguese")
         check(AppLanguage.system.resolve(["pt-PT"]) == .portuguese, "European Portuguese falls back to Portuguese (Brazil)")

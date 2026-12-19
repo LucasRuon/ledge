@@ -33,8 +33,15 @@ final class ShelfStore: ObservableObject {
 
     /// Adds files. With `stack`, several files become one item that is dragged out together.
     @discardableResult
-    func add(files urls: [URL], stack: Bool) -> [ShelfItem] {
-        let refs = urls.compactMap { FileRef(url: $0.resolvingSymlinksInPath()) }
+    func add(files urls: [URL], stack: Bool, resolveAliases: Bool = true) -> [ShelfItem] {
+        let refs = urls.compactMap { url -> FileRef? in
+            var target = url.resolvingSymlinksInPath()
+            if resolveAliases, (try? target.resourceValues(forKeys: [.isAliasFileKey]))?.isAliasFile == true,
+               let original = try? URL(resolvingAliasFileAt: target, options: [.withoutUI]) {
+                target = original
+            }
+            return FileRef(url: target)
+        }
         guard !refs.isEmpty else { return [] }
         let new: [ShelfItem] = stack && refs.count > 1
             ? [ShelfItem(content: .files(refs))]
@@ -166,6 +173,16 @@ final class ShelfStore: ObservableObject {
         for file in files where !used.contains(file.standardizedFileURL.path) {
             try? FileManager.default.removeItem(at: file)
         }
+    }
+
+    /// Re-resolves every bookmark so titles show files' current names after a rename or move.
+    func refreshReferences() {
+        for i in items.indices {
+            guard case .files(var refs) = items[i].content else { continue }
+            for j in refs.indices { _ = refs[j].resolve() }
+            items[i].content = .files(refs)
+        }
+        save()
     }
 
     func save() {

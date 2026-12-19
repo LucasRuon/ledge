@@ -40,7 +40,7 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     @AppStorage(Preferences.Key.menuBarIcon) private var menuBarIcon = true
-    @AppStorage(Preferences.Key.hotkey) private var hotkey = HotkeyPreset.controlOptionSpace.rawValue
+    @AppStorage(Preferences.Key.doubleCopy) private var doubleCopy = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
     @State private var language = AppLanguage.saved()
@@ -77,9 +77,8 @@ private struct GeneralSettings: View {
                     Text("Open Ledge again from Finder or Spotlight to see Settings.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Picker(String(localized: "Show or hide the shelf"), selection: $hotkey) {
-                    ForEach(HotkeyPreset.allCases) { Text($0.title).tag($0.rawValue) }
-                }
+                LabeledContent(String(localized: "Show or hide the shelf")) { ShortcutRecorder() }
+                Toggle(String(localized: "Press ⌘C twice to put a copy on the shelf"), isOn: $doubleCopy)
             }
 
             Section {
@@ -131,6 +130,7 @@ private struct ShelfSettings: View {
     @AppStorage(Preferences.Key.removeOnDragOut) private var removeOnDragOut = true
     @AppStorage(Preferences.Key.stackFiles) private var stackFiles = true
     @AppStorage(Preferences.Key.previews) private var previews = true
+    @AppStorage(Preferences.Key.resolveAliases) private var resolveAliases = true
 
     var body: some View {
         Form {
@@ -161,6 +161,7 @@ private struct ShelfSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle(String(localized: "Group files dropped together into a stack"), isOn: $stackFiles)
                 Toggle(String(localized: "Show previews instead of file icons"), isOn: $previews)
+                Toggle(String(localized: "Replace aliases with their original files"), isOn: $resolveAliases)
             }
 
             Section {

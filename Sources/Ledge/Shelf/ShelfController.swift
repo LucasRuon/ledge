@@ -225,11 +225,13 @@ final class ShelfController {
         state.dropTargeted = targeted
     }
 
-    func accept(_ pasteboard: NSPasteboard) -> Bool {
+    /// `showing` brings the shelf up afterwards, for drops that land elsewhere (the menu bar icon).
+    func accept(_ pasteboard: NSPasteboard, showing: Bool = false) -> Bool {
         let added = PasteboardImporter.read(pasteboard, into: store, stack: prefs.stackFiles)
         if added {
             shownByDrag = false
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            if showing { show() }
         }
         return added
     }
@@ -374,6 +376,57 @@ final class ShelfController {
         return url
     }
 
+    /// Renames a file in place. The bookmark follows the new name.
+    func rename(_ url: URL) {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Rename")
+        alert.informativeText = url.deletingLastPathComponent().path
+        let field = NSTextField(string: url.lastPathComponent)
+        field.frame = NSRect(x: 0, y: 0, width: 300, height: 24)
+        alert.accessoryView = field
+        alert.addButton(withTitle: String(localized: "Rename"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.window.initialFirstResponder = field
+        // Select the name without the extension, like Finder.
+        DispatchQueue.main.async {
+            let stem = (url.lastPathComponent as NSString).deletingPathExtension
+            field.currentEditor()?.selectedRange = NSRange(location: 0, length: (stem as NSString).length)
+        }
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !name.contains("/"), name != url.lastPathComponent else { return }
+        do {
+            try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name))
+            store.refreshReferences()
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    /// Moves or copies files into a chosen folder. Moved items stay on the shelf at their new place.
+    func transfer(_ urls: [URL], move: Bool) {
+        NSApp.activate()
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = move ? String(localized: "Move") : String(localized: "Copy")
+        panel.message = move ? String(localized: "Choose where to move the files.") : String(localized: "Choose where to copy the files.")
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        for url in urls {
+            let target = folder.appendingPathComponent(url.lastPathComponent)
+            do {
+                if move { try FileManager.default.moveItem(at: url, to: target) }
+                else { try FileManager.default.copyItem(at: url, to: target) }
+            } catch {
+                NSAlert(error: error).runModal()
+                break
+            }
+        }
+        if move { store.refreshReferences() }
+    }
+
     func removeAllFromFooter() {
         store.removeAll(includingPinned: false)
     }
@@ -405,6 +458,15 @@ final class ShelfController {
             openWith.submenu = sub
             menu.addItem(openWith)
             menu.addItem(ActionItem(String(localized: "Show in Finder"), symbol: "folder") { [weak self] in self?.reveal(ids) })
+            if urls.count == 1 {
+                menu.addItem(ActionItem(String(localized: "Rename…"), symbol: "pencil") { [weak self] in self?.rename(first) })
+            }
+            menu.addItem(ActionItem(String(localized: "Move to…"), symbol: "folder.badge.plus") { [weak self] in
+                self?.transfer(urls, move: true)
+            })
+            menu.addItem(ActionItem(String(localized: "Copy to…"), symbol: "doc.on.doc.fill") { [weak self] in
+                self?.transfer(urls, move: false)
+            })
         }
         menu.addItem(ActionItem(String(localized: "Copy"), symbol: "doc.on.doc") { [weak self] in self?.copy(ids) })
         let shareItems: [Any] = urls.isEmpty ? chosen.map(\.plainText) : urls

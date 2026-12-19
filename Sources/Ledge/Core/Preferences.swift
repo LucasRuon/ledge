@@ -89,6 +89,8 @@ final class Preferences: ObservableObject {
         static let menuBarIcon = "showMenuBarIcon"
         static let ignoredApps = "ignoredApps"
         static let hotkey = "toggleHotkey"
+        static let resolveAliases = "resolveAliases"
+        static let doubleCopy = "doubleCopyToShelf"
         static let welcomed = "welcomed"
     }
 
@@ -109,7 +111,8 @@ final class Preferences: ObservableObject {
             Key.previews: true,
             Key.menuBarIcon: true,
             Key.ignoredApps: [String](),
-            Key.hotkey: HotkeyPreset.controlOptionSpace.rawValue,
+            Key.resolveAliases: true,
+            Key.doubleCopy: false,
         ])
         observer = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: defaults, queue: .main
@@ -127,7 +130,19 @@ final class Preferences: ObservableObject {
     var anchor: ShelfAnchor { value(Key.anchor, .center) }
     var size: ShelfSize { value(Key.size, .regular) }
     var skipKey: SkipKey { value(Key.skipKey, .function) }
-    var hotkey: HotkeyPreset { value(Key.hotkey, .controlOptionSpace) }
+    var resolveAliases: Bool { defaults.bool(forKey: Key.resolveAliases) }
+    var doubleCopy: Bool { defaults.bool(forKey: Key.doubleCopy) }
+
+    /// The show/hide shortcut. Never set means the default; an empty value means the user cleared it.
+    var hotkey: Hotkey? {
+        get {
+            guard let data = defaults.data(forKey: Key.hotkey) else { return .defaultToggle }
+            return try? JSONDecoder().decode(Hotkey.self, from: data)
+        }
+        set {
+            defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: Key.hotkey)
+        }
+    }
     var removeOnDragOut: Bool { defaults.bool(forKey: Key.removeOnDragOut) }
     var stackFiles: Bool { defaults.bool(forKey: Key.stackFiles) }
     var showPreviews: Bool { defaults.bool(forKey: Key.previews) }
