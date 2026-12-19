@@ -85,7 +85,9 @@ final class ShelfStore: ObservableObject {
     /// Files in temporary folders are copied into the inbox so they outlive their source.
     func keepingCopyIfTemporary(_ url: URL) -> URL {
         let source = url.resolvingSymlinksInPath() // copy the file itself, never a link to it
-        let temporary = [FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path, "/private/var/folders/", "/private/tmp/"]
+        // resolvingSymlinksInPath drops "/private", so /private/tmp/x comes back as /tmp/x: check both forms.
+        let temporary = [FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path,
+                         "/private/var/folders/", "/var/folders/", "/private/tmp/", "/tmp/"]
         guard temporary.contains(where: { source.path.hasPrefix($0) }) else { return url }
         let copy = uniqueInboxURL(name: url.deletingPathExtension().lastPathComponent, ext: url.pathExtension)
         return (try? FileManager.default.copyItem(at: source, to: copy)) != nil ? copy : url

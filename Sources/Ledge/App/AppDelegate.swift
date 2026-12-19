@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.shelf.show()
         }
         shelf.start()
+        IntentBridge.shelf = shelf
         applyPreferences()
         prefs.changed
             .debounce(for: .milliseconds(100), scheduler: RunLoop.main)

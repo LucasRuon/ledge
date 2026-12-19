@@ -14,14 +14,14 @@ A native macOS app built with Swift, SwiftUI and Liquid Glass.
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-blue)
+![Version 0.4.0](https://img.shields.io/badge/version-0.4.0-blue)
 ![MIT license](https://img.shields.io/badge/license-MIT-green)
 
 **[Website](https://lucasruon.github.io/ledge/)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
 
 </div>
 
-> **Status:** early preview (0.3). The name is a working title.
+> **Status:** early preview (0.4). The name is a working title.
 
 ## Why
 
@@ -51,7 +51,10 @@ the mouse button while juggling windows. Ledge gives the item somewhere to rest.
 - **Rename, Move to… and Copy to…** right from the shelf.
 - **Many ways in:** Services menu (“Add to Ledge”), Finder's *Open With › Ledge*, drops on the
   menu bar icon, **⌘V** on the shelf, or press **⌘C twice** anywhere (optional), photos and scans
-  from your **iPhone or iPad** (Continuity Camera), and PDFs from any **print dialog** (PDF Service).
+  from your **iPhone or iPad** (Continuity Camera), PDFs from any **print dialog** (PDF Service),
+  and **Share › Ledge** from any app's share menu.
+- **Shortcuts actions:** add files, text, links or the clipboard, show, hide, restore, clear and
+  get the shelf's files from the Shortcuts app, Spotlight or Siri.
 - **Drag out your way:** hold fn while dropping to keep (or remove) the item this once, and
   optionally offer images as PNG or JPEG too.
 - **Recordable shortcut** to show or hide the shelf.
@@ -90,7 +93,12 @@ cd ledge
 
 ## Automation
 
-Ledge answers `ledge://` links, so the Shortcuts app (*Open URL*), scripts and launchers can drive it:
+In the **Shortcuts** app, search for “Ledge”: *Add Files to Ledge*, *Add Text to Ledge*,
+*Add Link to Ledge*, *Add Clipboard to Ledge*, *Show Ledge*, *Hide Ledge*, *Restore Removed Items*,
+*Clear Ledge* and *Get Files from Ledge*. “Show Ledge”, “Add clipboard to Ledge” and
+“Restore removed items in Ledge” also work from Spotlight and Siri without any setup.
+
+Ledge also answers `ledge://` links, for scripts and launchers:
 
 | URL | Does |
 |---|---|
@@ -112,11 +120,13 @@ From the terminal: `open -a Ledge file.pdf` or `open "ledge://add?text=Hi"`.
 - Files are stored as bookmarks, so they keep working after a rename or move.
 - Data without a file (an image from a browser, a promised file) is saved under
   `~/Library/Application Support/Ledge/Inbox` and cleaned up when no longer used.
+- The Share extension is sandboxed. It opens shared files with Ledge (like *Open With*) and
+  hands links, text and images over through a private pasteboard.
+- Shortcuts actions are App Intents. `scripts/build.sh` asks the compiler for constant values
+  and runs Xcode's `appintentsmetadataprocessor`, as an Xcode build would.
 
 ## Roadmap
 
-- Native Shortcuts actions (App Intents).
-- Share extension.
 - Signed and notarized releases.
 
 ## Credits

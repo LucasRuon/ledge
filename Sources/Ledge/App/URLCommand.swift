@@ -5,8 +5,9 @@ import AppKit
 ///     ledge://show            ledge://hide            ledge://toggle
 ///     ledge://add?text=…      ledge://add?url=…       ledge://add?path=/a&path=/b
 ///     ledge://clipboard       ledge://restore         ledge://clear
+///     ledge://share           (items the Share extension left on its pasteboard)
 enum URLCommand: Equatable {
-    case show, hide, toggle, clipboard, restore, clear
+    case show, hide, toggle, clipboard, restore, clear, share
     case addText(String), addLink(URL), addFiles([URL])
 
     init?(_ url: URL) {
@@ -21,6 +22,7 @@ enum URLCommand: Equatable {
         case "clipboard": self = .clipboard
         case "restore": self = .restore
         case "clear": self = .clear
+        case "share": self = .share
         case "add":
             if let link = values("url").first, let parsed = URL(string: link), parsed.scheme?.hasPrefix("http") == true {
                 self = .addLink(parsed)
@@ -48,6 +50,10 @@ enum URLCommand: Equatable {
         case .clipboard: shelf.addFromClipboard()
         case .restore: shelf.store.restoreLastRemoved()
         case .clear: shelf.store.removeAll(includingPinned: false)
+        case .share:
+            let pasteboard = NSPasteboard(name: SharePasteboard.name)
+            if SharePasteboard.read(pasteboard, into: shelf.store) { shelf.show() }
+            pasteboard.clearContents()
         case .addText(let text): shelf.store.add(text: text); shelf.show()
         case .addLink(let url): shelf.store.add(link: url); shelf.show()
         case .addFiles(let urls):
@@ -55,6 +61,11 @@ enum URLCommand: Equatable {
             shelf.show()
         }
     }
+}
+
+extension URL {
+    /// http or https: the only links Ledge keeps as links.
+    var isWebLink: Bool { ["http", "https"].contains(scheme?.lowercased() ?? "") }
 }
 
 /// Lets the menu bar icon take drops. Clicks pass through to the status item button.
