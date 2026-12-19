@@ -43,7 +43,10 @@ the mouse button while juggling windows. Ledge gives the item somewhere to rest.
 - **Stacks:** files dropped together travel together. Split or merge any time.
 - **Quick Look** previews, Open With, Show in Finder, Copy and Share.
 - **Pin** items so they stay after you drag them out or remove everything. **⌘Z** restores.
-- **Services menu** (“Add to Ledge”) and **⌘V** to add what's on the clipboard.
+- **Rename, Move to… and Copy to…** right from the shelf.
+- **Many ways in:** Services menu (“Add to Ledge”), Finder's *Open With › Ledge*, drops on the
+  menu bar icon, **⌘V** on the shelf, or press **⌘C twice** anywhere (optional).
+- **Recordable shortcut** to show or hide the shelf.
 - **Ignored apps** and a hold key (fn or Shift) to keep the shelf away.
 - **English and Portuguese (Brazil).** Follows macOS or your choice in Settings.
 - **Private:** no network access, no analytics, no accounts.
@@ -64,7 +67,11 @@ The global shortcut to show or hide the shelf is <kbd>⌃</kbd><kbd>⌥</kbd><kb
 
 ## Install
 
-Download the latest release, or build it yourself (Xcode 26 or later):
+Download the [latest release](https://github.com/LucasRuon/ledge/releases/latest), unzip it and move
+**Ledge.app** to Applications. Previews are not notarized yet: the first time, macOS blocks the app;
+open **System Settings › Privacy & Security** and click **Open Anyway**.
+
+Or build it yourself (Xcode 26 or later):
 
 ```sh
 git clone https://github.com/LucasRuon/ledge
@@ -72,6 +79,21 @@ cd ledge
 ./scripts/build.sh --install   # builds build/Ledge.app and copies it to /Applications
 ./scripts/build.sh --test      # runs the built-in self test
 ```
+
+## Automation
+
+Ledge answers `ledge://` links, so the Shortcuts app (*Open URL*), scripts and launchers can drive it:
+
+| URL | Does |
+|---|---|
+| `ledge://show` · `hide` · `toggle` | Show, hide or toggle the shelf |
+| `ledge://add?text=Hello` | Add a text snippet |
+| `ledge://add?url=https://example.com` | Add a link |
+| `ledge://add?path=/path/a&path=/path/b` | Add existing files (several become a stack) |
+| `ledge://clipboard` | Add what's on the clipboard |
+| `ledge://restore` · `clear` | Restore removed items · remove unpinned items |
+
+From the terminal: `open -a Ledge file.pdf` or `open "ledge://add?text=Hi"`.
 
 ## How it works
 
@@ -85,9 +107,8 @@ cd ledge
 
 ## Roadmap
 
-- Shortcuts (App Intents): add, get and clear items.
-- Share extension and Finder Quick Action.
-- Custom shortcut recorder; rename/move from the shelf.
+- Native Shortcuts actions (App Intents).
+- Share extension.
 - Signed and notarized releases.
 
 ## Credits
