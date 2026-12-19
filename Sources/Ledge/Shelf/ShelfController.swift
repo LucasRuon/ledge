@@ -20,6 +20,12 @@ final class ShelfController {
     private var hiddenByUser = false
     private var draggingOut: [UUID] = []
     private var hideWork: DispatchWorkItem?
+    private var autoHideWork: DispatchWorkItem?
+    private var pointerIsInside = false
+    /// Opened on purpose (shortcut, menu): stays until the pointer has visited it and left.
+    private var openedByUser = false
+    private var edgeMonitor: Any?
+    private var lastEdgeReveal: TimeInterval = 0
 
     var onOpenSettings: (() -> Void)?
 
@@ -52,7 +58,67 @@ final class ShelfController {
 
     func start() {
         if prefs.appear != .shortcutOnly { watcher.start() }
-        if !store.isEmpty { show(animated: false) }
+        updateEdgeMonitor()
+        if !store.isEmpty && !prefs.autoHide { show(animated: false) }
+    }
+
+    // MARK: Auto-hide
+
+    /// Hides the shelf when nothing needs it: no drag, pointer elsewhere, no preview or drag-out in progress.
+    private func scheduleAutoHide(after delay: TimeInterval = 0.8) {
+        autoHideWork?.cancel()
+        guard prefs.autoHide else { return } // visibility is checked when it fires
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.autoHideIfIdle() }
+        }
+        autoHideWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func autoHideIfIdle() {
+        guard prefs.autoHide, panel.isVisible, !openedByUser, !pointerIsInside, !state.externalDrag,
+              draggingOut.isEmpty, !NSMouseInRect(NSEvent.mouseLocation, panel.frame, false) else { return }
+        if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared().isVisible { return }
+        hide()
+    }
+
+    func pointerInside(_ inside: Bool) {
+        pointerIsInside = inside
+        if inside {
+            autoHideWork?.cancel()
+        } else {
+            openedByUser = false
+            scheduleAutoHide()
+        }
+    }
+
+    /// Touching the screen edge where the shelf lives brings it back when it holds something.
+    private func updateEdgeMonitor() {
+        let wanted = prefs.autoHide && prefs.edgeReveal
+        if wanted, edgeMonitor == nil {
+            edgeMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkEdge() }
+            }
+        } else if !wanted, let monitor = edgeMonitor {
+            NSEvent.removeMonitor(monitor)
+            edgeMonitor = nil
+        }
+    }
+
+    private func checkEdge() {
+        guard !panel.isVisible, !store.isEmpty else { return }
+        let point = NSEvent.mouseLocation
+        guard let screen = screen(containing: point) else { return }
+        let frame = screen.frame
+        let atEdge = prefs.edge == .left ? point.x <= frame.minX + 1 : point.x >= frame.maxX - 2
+        // Only along the shelf's own height, so the rest of the edge stays free (hot corners, Dock).
+        let target = self.frame(near: nil)
+        guard atEdge, point.y >= target.minY, point.y <= target.maxY else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastEdgeReveal > 0.4 else { return }
+        lastEdgeReveal = now
+        show()
+        scheduleAutoHide(after: 1.5) // gone again if the pointer does not move onto it
     }
 
     var isVisible: Bool { panel.isVisible }
@@ -71,6 +137,7 @@ final class ShelfController {
     private func dragBegan(_ drag: DragWatcher.Drag) {
         hideWork?.cancel()
         guard shouldReact(to: drag) else { return }
+        setExternalDrag(true)
         switch prefs.appear {
         case .dragStart: showForDrag(near: nil)
         case .atPointer: showForDrag(near: drag.location)
@@ -87,6 +154,8 @@ final class ShelfController {
     }
 
     private func dragEnded() {
+        setExternalDrag(false)
+        scheduleAutoHide(after: 1.0)
         guard shownByDrag else { return }
         // Give the drop a moment to land before deciding.
         let work = DispatchWorkItem { [weak self] in
@@ -98,6 +167,19 @@ final class ShelfController {
         }
         hideWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    /// While something is being dragged, a non-empty shelf shows an extra drop zone on top.
+    private func setExternalDrag(_ active: Bool) {
+        guard state.externalDrag != active else { return }
+        state.externalDrag = active
+        if panel.isVisible { panel.setFrame(frame(near: nil, keepingOrigin: true), display: true, animate: true) }
+    }
+
+    func isHovered(_ id: UUID) -> Bool { state.hovered == id }
+
+    func setHovered(_ id: UUID?) {
+        if state.hovered != id { state.hovered = id }
     }
 
     private func showForDrag(near point: NSPoint?) {
@@ -114,6 +196,7 @@ final class ShelfController {
             hide()
         } else {
             hiddenByUser = false
+            openedByUser = true
             show()
             panel.makeKey()
         }
@@ -121,6 +204,7 @@ final class ShelfController {
 
     func show(near point: NSPoint? = nil, animated: Bool = true) {
         hiddenByUser = false
+        if !openedByUser { scheduleAutoHide(after: 2.5) }
         let target = frame(near: point)
         if panel.isVisible {
             panel.setFrame(target, display: true, animate: animated)
@@ -141,7 +225,9 @@ final class ShelfController {
 
     func hide() {
         hideWork?.cancel()
+        autoHideWork?.cancel()
         shownByDrag = false
+        openedByUser = false
         guard panel.isVisible else { return }
         if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared().isVisible { QLPreviewPanel.shared().orderOut(nil) }
         NSAnimationContext.runAnimationGroup({ context in
@@ -161,11 +247,14 @@ final class ShelfController {
             panel.setFrame(frame(near: nil, keepingOrigin: true), display: true, animate: true)
         } else if !hiddenByUser {
             show()
+            scheduleAutoHide(after: 2.5)
         }
     }
 
     private func preferencesChanged() {
         if prefs.appear == .shortcutOnly { watcher.stop() } else { watcher.start() }
+        updateEdgeMonitor()
+        if !prefs.autoHide, !store.isEmpty, !panel.isVisible, !hiddenByUser { show() }
         if panel.isVisible { panel.setFrame(frame(near: nil), display: true, animate: true) }
     }
 
@@ -185,7 +274,8 @@ final class ShelfController {
         if store.isEmpty {
             height = tile + 40 + chrome
         } else {
-            height = CGFloat(store.items.count) * itemHeight + 34 + chrome
+            let dropZone: CGFloat = state.externalDrag ? tile * 0.7 + 6 : 0
+            height = CGFloat(store.items.count) * itemHeight + 34 + chrome + dropZone
         }
         return NSSize(width: width, height: min(height, screen.visibleFrame.height * 0.8))
     }
@@ -209,8 +299,8 @@ final class ShelfController {
             case .bottom: origin.y = visible.minY + 6
             }
         }
-        if keepingOrigin, panel.isVisible, point == nil, prefs.appear == .atPointer {
-            // Grow around the current position instead of jumping to the edge.
+        if keepingOrigin, panel.isVisible, point == nil, prefs.appear == .atPointer, store.isEmpty {
+            // An empty shelf next to the pointer stays there; once it holds something it settles at the edge.
             origin.x = panel.frame.minX
             origin.y = panel.frame.maxY - size.height
         }
@@ -284,6 +374,11 @@ final class ShelfController {
         return NSImage()
     }
 
+    func quickLook(_ id: UUID) {
+        store.selection = [id]
+        quickLookSelection()
+    }
+
     func dragOutBegan(_ ids: [UUID]) {
         draggingOut = ids
     }
@@ -291,6 +386,7 @@ final class ShelfController {
     func dragOutEnded(operation: NSDragOperation) {
         let ids = Set(draggingOut)
         draggingOut = []
+        scheduleAutoHide()
         guard !operation.isEmpty, prefs.removeOnDragOut else { return }
         store.remove(ids, includingPinned: false)
     }

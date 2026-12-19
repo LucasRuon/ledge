@@ -116,6 +116,25 @@ enum SelfTest {
         watcher.tick(now: 14, count: 7)
         check(doubles == 1, "one copy that changes the clipboard several times counts once")
 
+        // Shortcut gestures
+        let gesture = HotkeyGesture()
+        var log: [String] = []
+        gesture.onTap = { log.append("tap") }
+        gesture.onDoubleTap = { log.append("double") }
+        gesture.onLongPress = { log.append("long") }
+        gesture.press(at: 1); gesture.release(at: 1.1)
+        check(log == ["tap"], "a quick press of the shortcut is a tap")
+        gesture.press(at: 1.3); gesture.release(at: 1.35)
+        check(log == ["tap", "double"], "a second press right after is a double tap")
+        gesture.press(at: 3); gesture.press(at: 3.1); gesture.release(at: 3.8)
+        check(log == ["tap", "double", "long"], "holding the shortcut is a long press (key repeat ignored)")
+        gesture.press(at: 3.9); gesture.release(at: 4)
+        check(log.last == "tap", "a press right after a long press is a tap, not a double tap")
+
+        // Auto-hide defaults
+        let freshPrefs = Preferences(defaults: UserDefaults(suiteName: "ledge-selftest-ah-\(UUID().uuidString)")!)
+        check(freshPrefs.autoHide && freshPrefs.edgeReveal, "the shelf hides when not dragging, and the edge brings it back, by default")
+
         // Shortcut
         let prefsSuite = "ledge-selftest-\(UUID().uuidString)"
         let testPrefs = Preferences(defaults: UserDefaults(suiteName: prefsSuite)!)

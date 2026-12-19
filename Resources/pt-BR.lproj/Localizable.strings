@@ -6,6 +6,7 @@
 "Another app already uses this shortcut." = "Outro app já usa este atalho.";
 "Appearance" = "Aparência";
 "Bottom" = "Embaixo";
+"Bring it back when the pointer touches the screen edge" = "Trazer de volta quando o ponteiro encostar na borda da tela";
 "Cancel" = "Cancelar";
 "Center" = "Centro";
 "Choose where to copy the files." = "Escolha para onde copiar os arquivos.";
@@ -24,6 +25,7 @@
 "General" = "Geral";
 "Group files dropped together into a stack" = "Agrupar arquivos soltos juntos em uma pilha";
 "Hide Shelf" = "Ocultar prateleira";
+"Hide the shelf when you are not dragging" = "Ocultar a prateleira quando você não estiver arrastando";
 "Hold to keep the shelf away" = "Segure para a prateleira não aparecer";
 "Ignore" = "Ignorar";
 "Ignored Apps" = "Apps ignorados";
@@ -52,6 +54,7 @@
 "Pin" = "Fixar";
 "Pinned items always stay on the shelf." = "Itens fixados sempre ficam na prateleira.";
 "Position" = "Posição";
+"Press twice to add the clipboard. Hold to restore removed items." = "Aperte duas vezes para adicionar a área de transferência. Segure para restaurar os itens removidos.";
 "Press ⌘C twice to put a copy on the shelf" = "Apertar ⌘C duas vezes põe a cópia na prateleira";
 "Quick Look" = "Visualização Rápida";
 "Quit Ledge" = "Encerrar o Ledge";

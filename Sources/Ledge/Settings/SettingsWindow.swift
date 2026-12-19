@@ -131,6 +131,8 @@ private struct ShelfSettings: View {
     @AppStorage(Preferences.Key.stackFiles) private var stackFiles = true
     @AppStorage(Preferences.Key.previews) private var previews = true
     @AppStorage(Preferences.Key.resolveAliases) private var resolveAliases = true
+    @AppStorage(Preferences.Key.autoHide) private var autoHide = true
+    @AppStorage(Preferences.Key.edgeReveal) private var edgeReveal = true
 
     var body: some View {
         Form {
@@ -152,6 +154,10 @@ private struct ShelfSettings: View {
                 .pickerStyle(.segmented)
                 Picker(String(localized: "Hold to keep the shelf away"), selection: $skipKey) {
                     ForEach(SkipKey.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                Toggle(String(localized: "Hide the shelf when you are not dragging"), isOn: $autoHide)
+                if autoHide {
+                    Toggle(String(localized: "Bring it back when the pointer touches the screen edge"), isOn: $edgeReveal)
                 }
             }
 

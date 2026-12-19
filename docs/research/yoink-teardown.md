@@ -80,13 +80,35 @@ Restore last removed files (also long-press the remove button).
 | Shortcuts | `AppIntents` + legacy `Intents` | **[O]** |
 | UI stack | AppKit nibs + SwiftUI (widgets/clipboard) | **[O]** Hybrid. |
 
-## 4. Open questions (to verify at runtime)
-- **[?]** Exact hide rule: does the shelf stay visible while it holds items, or hide after each drag?
-- **[?]** Visual layout per size; how stacks render (fanned icons + count?).
-- **[?]** Edge-trigger distance and delay.
+## 4. Behavior seen in the bundled demo media and in daily use
+
+Sources: the onboarding videos (`0_dragstarts`, `1_atmouseloc`, `2_atedge`, ~3 s each) and
+screenshots (`stacks`, `quicklook`, `settings`) shipped in `Resources/`, plus the owner's report
+from daily use. Live UI exploration was not possible in this session (screen control was held
+by another session).
+
+- **[O, user]** The shelf stays hidden and only appears while something is being dragged.
+- **[O, video]** "When a drag starts": a tall, narrow panel slides in at the left edge with a
+  drop icon; the icon darkens when the file hovers it.
+- **[O, video]** "At cursor position": a small square appears next to the pointer; after the
+  drop it grows and settles at the screen edge.
+- **[O, video]** "At the edge": nothing appears until the pointer reaches the screen edge.
+- **[O, screenshot]** Hovering an item shows three small buttons on its right: remove,
+  Quick Look (or split, for a stack) and lock/pin.
+- **[O, screenshot]** During a new drag, a non-empty shelf grows an extra drop zone.
+- **[O, screenshot]** Footer: settings menu on the left, clear button on the right.
+- **[O, screenshot]** The *toggle shortcut* (default F5): press twice to save the clipboard,
+  long-press to restore removed files. (Not ⌘C, as first assumed from the strings.)
+- **[O, screenshot]** Settings tabs: General, Behavior, Advanced, Force Touch, Extensions.
+
+## 4b. Still unverified
+- **[?]** Exact edge-trigger distance and delays.
+- **[?]** Whether the hidden shelf can be revealed by hovering the edge (Ledge adds this as an option).
 
 ## 5. What Ledge does differently (design choices, not observations)
 - Native **Liquid Glass** (macOS 26+ SwiftUI `glassEffect`) instead of a visual-effect view.
 - **English first**, Portuguese (Brazil) included; language follows the OS or a manual choice.
 - Open source, no license checks, no network access at all.
 - Scope v0.1 to the core loop: detect drag → park → drag out.
+- The shelf height follows its content instead of a fixed tall column.
+- Extras: optional "copy twice with ⌘C", reveal at the screen edge, `ledge://` URLs.

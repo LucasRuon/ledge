@@ -91,6 +91,8 @@ final class Preferences: ObservableObject {
         static let hotkey = "toggleHotkey"
         static let resolveAliases = "resolveAliases"
         static let doubleCopy = "doubleCopyToShelf"
+        static let autoHide = "hideWhenNotDragging"
+        static let edgeReveal = "revealAtScreenEdge"
         static let welcomed = "welcomed"
     }
 
@@ -113,6 +115,8 @@ final class Preferences: ObservableObject {
             Key.ignoredApps: [String](),
             Key.resolveAliases: true,
             Key.doubleCopy: false,
+            Key.autoHide: true,
+            Key.edgeReveal: true,
         ])
         observer = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: defaults, queue: .main
@@ -132,6 +136,8 @@ final class Preferences: ObservableObject {
     var skipKey: SkipKey { value(Key.skipKey, .function) }
     var resolveAliases: Bool { defaults.bool(forKey: Key.resolveAliases) }
     var doubleCopy: Bool { defaults.bool(forKey: Key.doubleCopy) }
+    var autoHide: Bool { defaults.bool(forKey: Key.autoHide) }
+    var edgeReveal: Bool { defaults.bool(forKey: Key.edgeReveal) }
 
     /// The show/hide shortcut. Never set means the default; an empty value means the user cleared it.
     var hotkey: Hotkey? {
