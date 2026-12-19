@@ -125,13 +125,23 @@ final class ShareViewController: NSViewController {
         }
     }
 
+    /// Plain text, or styled text (RTF, HTML) reduced to its words.
     private static func text(from provider: NSItemProvider) async -> String? {
-        guard provider.canLoadObject(ofClass: NSString.self) else { return nil }
-        return await withCheckedContinuation { continuation in
-            _ = provider.loadObject(ofClass: NSString.self) { object, _ in
-                continuation.resume(returning: (object as? NSString) as String?)
+        if provider.canLoadObject(ofClass: NSString.self) {
+            return await withCheckedContinuation { continuation in
+                _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+                    continuation.resume(returning: (object as? NSString) as String?)
+                }
             }
         }
+        let styled = provider.registeredTypeIdentifiers.compactMap(UTType.init)
+            .first { $0.conforms(to: .rtf) || $0.conforms(to: .flatRTFD) || $0.conforms(to: .html) }
+        guard let styled else { return nil }
+        let data: Data? = await withCheckedContinuation { continuation in
+            _ = provider.loadDataRepresentation(for: styled) { data, _ in continuation.resume(returning: data) }
+        }
+        guard let data else { return nil }
+        return (try? NSAttributedString(data: data, options: [:], documentAttributes: nil))?.string
     }
 
     /// Images, PDFs and other data shared without a file, kept in their own format.
