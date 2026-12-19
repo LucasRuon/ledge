@@ -93,7 +93,7 @@ final class UpdateChecker: ObservableObject {
         let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
         // Dotted numbers only: "0.6.0" yes; "0..6.0", ".6", "6." or "0.6.0-beta" no.
         let parts = version.split(separator: ".", omittingEmptySubsequences: false)
-        guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }) else {
+        guard !parts.isEmpty, parts.allSatisfy({ $0.allSatisfy(\.isASCII) && Int($0) != nil && !$0.hasPrefix("+") }) else {
             return nil
         }
         return Release(version: version, page: page)
