@@ -14,14 +14,14 @@ A native macOS app built with Swift, SwiftUI and Liquid Glass.
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-blue)
 ![MIT license](https://img.shields.io/badge/license-MIT-green)
 
 **[Website](https://lucasruon.github.io/ledge/)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
 
 </div>
 
-> **Status:** early preview (0.1). The name is a working title.
+> **Status:** early preview (0.2). The name is a working title.
 
 ## Why
 
@@ -67,8 +67,8 @@ The global shortcut to show or hide the shelf is <kbd>⌃</kbd><kbd>⌥</kbd><kb
 
 ## Install
 
-Download the [latest release](https://github.com/LucasRuon/ledge/releases/latest), unzip it and move
-**Ledge.app** to Applications. Previews are not notarized yet: the first time, macOS blocks the app;
+Download the [latest release](https://github.com/LucasRuon/ledge/releases/latest), open the .dmg and drag
+**Ledge** to Applications. Previews are not notarized yet: the first time, macOS blocks the app;
 open **System Settings › Privacy & Security** and click **Open Anyway**.
 
 Or build it yourself (Xcode 26 or later):

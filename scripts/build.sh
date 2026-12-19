@@ -3,11 +3,35 @@
 #   ./scripts/build.sh            → build/Ledge.app
 #   ./scripts/build.sh --install  → also copy to /Applications and open it
 #   ./scripts/build.sh --test     → build, then run the self test inside the bundle
+#   ./scripts/build.sh --release  → require the app's own "Ledge" certificate
 #
-# Signs with LEDGE_SIGN_IDENTITY when set, otherwise an Apple Development or
-# Developer ID identity from the keychain, otherwise ad hoc.
+# Signing identity, in order: LEDGE_SIGN_IDENTITY ("-" for ad hoc), the self-signed
+# "Ledge" certificate from scripts/make-signing-cert.sh, an Apple Development or
+# Developer ID identity (local builds only), then ad hoc.
+# LEDGE_SIGN_KEYCHAIN=<file> limits lookup and signing to one keychain (CI).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+MODE="${1:-}"
+
+KEYCHAIN_ARGS=()
+if [ -n "${LEDGE_SIGN_KEYCHAIN:-}" ]; then KEYCHAIN_ARGS=("$LEDGE_SIGN_KEYCHAIN"); fi
+
+choose_identity() {
+  if [ -n "${LEDGE_SIGN_IDENTITY:-}" ]; then echo "$LEDGE_SIGN_IDENTITY"; return; fi
+  local id
+  # Without -v so the self-signed "Ledge" identity is listed; sign by SHA-1.
+  id="$(security find-identity -p codesigning ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} 2>/dev/null |
+    awk -F'"' '$2 == "Ledge" && !/EXPIRED|REVOKED/ {split($1, f, " "); print f[2]; exit}')"
+  if [ -n "$id" ]; then echo "$id"; return; fi
+  if [ "$MODE" = "--release" ]; then
+    echo "ERROR: releases must be signed with the \"Ledge\" certificate. Run scripts/make-signing-cert.sh." >&2
+    exit 1
+  fi
+  id="$(security find-identity -v -p codesigning ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} 2>/dev/null |
+    awk -F'"' '/Developer ID Application|Apple Development/{print $2; exit}')"
+  echo "WARNING: no \"Ledge\" certificate; signing with ${id:-ad hoc}. Run scripts/make-signing-cert.sh." >&2
+  echo "${id:--}"
+}
 
 swift build -c release --arch arm64
 BIN="$(swift build -c release --arch arm64 --show-bin-path)/Ledge"
@@ -27,17 +51,14 @@ if [ ! -f Resources/AppIcon.icns ]; then
 fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
-IDENTITY="${LEDGE_SIGN_IDENTITY:-}"
-if [ -z "$IDENTITY" ]; then
-  IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null |
-    awk -F'"' '/Developer ID Application|Apple Development/{print $2; exit}')"
-fi
-IDENTITY="${IDENTITY:--}"
-codesign --force --options runtime --entitlements Resources/Ledge.entitlements --sign "$IDENTITY" "$APP"
+IDENTITY="$(choose_identity)"
+ARGS=(--force --options runtime --entitlements Resources/Ledge.entitlements --sign "$IDENTITY")
+if [ "$IDENTITY" != "-" ] && [ ${#KEYCHAIN_ARGS[@]} -gt 0 ]; then ARGS+=(--keychain "${KEYCHAIN_ARGS[0]}"); fi
+codesign "${ARGS[@]}" "$APP"
 codesign --verify --strict "$APP"
-echo "Built $APP (signed with: ${IDENTITY/-/ad hoc})"
+if [ "$IDENTITY" = "-" ]; then echo "Built $APP (signed ad hoc)"; else echo "Built $APP (signed with $IDENTITY)"; fi
 
-case "${1:-}" in
+case "$MODE" in
   --install)
     pkill -x Ledge 2>/dev/null || true
     rm -rf /Applications/Ledge.app
