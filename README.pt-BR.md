@@ -93,6 +93,7 @@ cd ledge
 ./scripts/build.sh --install   # gera build/Ledge.app e copia para /Applications
 ./scripts/build.sh --test      # roda o autoteste embutido
 bash Tests/signing-tests.sh    # testa o script do certificado e a escolha da assinatura (keychains temporários)
+./scripts/screenshots.sh       # refaz as capturas do site (pede Gravação de Tela uma vez)
 ```
 
 ## Automação

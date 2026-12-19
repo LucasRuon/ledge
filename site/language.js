@@ -27,6 +27,19 @@ function showLanguage(language) {
     element.dataset.en ??= element.textContent;
     element.textContent = pt ? element.dataset.pt : element.dataset.en;
   }
+  // Screenshots in the chosen language: <img data-pt-src> and <source data-pt-srcset>.
+  for (const element of document.querySelectorAll("[data-pt-src]")) {
+    element.dataset.enSrc ??= element.getAttribute("src");
+    element.setAttribute("src", pt ? element.dataset.ptSrc : element.dataset.enSrc);
+  }
+  for (const element of document.querySelectorAll("[data-pt-srcset]")) {
+    element.dataset.enSrcset ??= element.getAttribute("srcset");
+    element.setAttribute("srcset", pt ? element.dataset.ptSrcset : element.dataset.enSrcset);
+  }
+  for (const element of document.querySelectorAll("[data-pt-alt]")) {
+    element.dataset.enAlt ??= element.getAttribute("alt");
+    element.setAttribute("alt", pt ? element.dataset.ptAlt : element.dataset.enAlt);
+  }
   for (const button of controls.querySelectorAll("button")) {
     button.setAttribute("aria-pressed", String(button.value === language));
   }

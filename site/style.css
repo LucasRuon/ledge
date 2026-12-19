@@ -156,3 +156,12 @@ footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
   .f3, .drop { animation: none; }
   html { scroll-behavior: auto; }
 }
+
+/* Screenshots */
+.shots { display: grid; grid-template-columns: auto 1fr; gap: 40px; align-items: center; justify-items: center; }
+.shot { margin: 0; text-align: center; }
+.shot img { display: block; max-width: 100%; height: auto; border-radius: 18px; }
+.shot-shelf img { max-height: 560px; width: auto; }
+.shot-settings img { width: min(100%, 580px); box-shadow: 0 24px 60px rgba(0, 0, 0, .25); border-radius: 12px; }
+.shot figcaption { margin-top: 14px; font-size: .95rem; opacity: .75; }
+@media (max-width: 860px) { .shots { grid-template-columns: 1fr; } }
