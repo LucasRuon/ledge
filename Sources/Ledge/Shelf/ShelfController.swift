@@ -78,7 +78,10 @@ final class ShelfController {
     private func autoHideIfIdle() {
         guard prefs.autoHide, panel.isVisible, !openedByUser, !pointerIsInside, !state.externalDrag,
               draggingOut.isEmpty, !NSMouseInRect(NSEvent.mouseLocation, panel.frame, false) else { return }
-        if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared().isVisible { return }
+        if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared().isVisible {
+            scheduleAutoHide(after: 1) // check again once the preview closes
+            return
+        }
         hide()
     }
 
@@ -181,6 +184,11 @@ final class ShelfController {
 
     func setHovered(_ id: UUID?) {
         if state.hovered != id { state.hovered = id }
+    }
+
+    /// Leaving item A must not clear item B when the pointer already entered B.
+    func endHover(_ id: UUID) {
+        if state.hovered == id { state.hovered = nil }
     }
 
     private func showForDrag(near point: NSPoint?) {

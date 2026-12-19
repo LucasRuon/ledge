@@ -52,7 +52,7 @@ final class TileMouseView: NSView, NSDraggingSource {
     }
 
     override func mouseExited(with event: NSEvent) {
-        MainActor.assumeIsolated { controller?.setHovered(nil) }
+        MainActor.assumeIsolated { controller?.endHover(itemID) }
     }
 
     /// A firm press (Force Touch) previews the item, as in Finder.
