@@ -48,6 +48,8 @@ if [ -n "$BASE" ]; then
     check_above_latest
     need_notes
     echo "This pull request releases $VERSION once merged."
+  elif ! tag_exists; then
+    need_notes # the base's version is still waiting to be released: keep its notes
   fi
 elif ! tag_exists; then
   # Only main publishes (a manual run on another branch only builds).

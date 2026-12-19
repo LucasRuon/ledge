@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  # Pull requests: newest run wins. main: one group per commit, so a queued release is never replaced.
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -54,7 +55,11 @@ jobs:
       - name: Check translations
         run: |
           python3 scripts/l10n.py
-          git diff --exit-code -- Resources || { echo "::error::Run scripts/l10n.py and commit the result."; exit 1; }
+          # Changed or new (untracked) files both mean the commit is missing generated translations.
+          if [ -n "$(git status --porcelain -- Resources)" ]; then
+            git status --short -- Resources
+            echo "::error::Run scripts/l10n.py and commit the result."; exit 1
+          fi
 
       - name: Run self-test
         run: ./scripts/build.sh --test
