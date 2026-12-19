@@ -56,8 +56,11 @@ struct AddFilesIntent: AppIntent {
                 urls.append(shelf.store.keepingCopyIfTemporary(url))
             } else {
                 let name = file.filename as NSString
-                let type = file.type ?? UTType(filenameExtension: name.pathExtension) ?? .data
-                if let saved = shelf.store.save(data: file.data, type: type, suggestedName: name.deletingPathExtension) {
+                let known = UTType(filenameExtension: name.pathExtension).flatMap { $0.isDynamic ? nil : $0 }
+                let type = file.type ?? known ?? .data
+                // "Report v1.2" keeps its ".2"; only a real file extension is dropped.
+                let base = known != nil ? name.deletingPathExtension : file.filename
+                if let saved = shelf.store.save(data: file.data, type: type, suggestedName: base) {
                     urls.append(saved)
                 }
             }

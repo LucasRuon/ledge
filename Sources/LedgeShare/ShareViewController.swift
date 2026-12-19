@@ -165,8 +165,15 @@ final class ShareViewController: NSViewController {
             return nil
         }
         if let name = provider.suggestedName, !name.isEmpty {
-            item.setString((name as NSString).deletingPathExtension, forType: nameType)
+            item.setString(Self.baseName(name), forType: nameType)
         }
         return item
+    }
+
+    /// "Photo.jpeg" → "Photo", but "Report v1.2" stays whole: only a known file extension is dropped.
+    static func baseName(_ name: String) -> String {
+        let ext = (name as NSString).pathExtension
+        guard !ext.isEmpty, UTType(filenameExtension: ext)?.isDynamic == false else { return name }
+        return (name as NSString).deletingPathExtension
     }
 }
