@@ -18,13 +18,10 @@ enum Integrations {
         if let target = try? fm.destinationOfSymbolicLink(atPath: pdfServiceLink.path) {
             let resolved = URL(fileURLWithPath: target, relativeTo: pdfServicesFolder).standardizedFileURL
             if resolved.resolvingSymlinksInPath() == Bundle.main.bundleURL.resolvingSymlinksInPath() { return .installed }
-            // Another copy of Ledge (same bundle id) is ours to update. A broken link to a "Ledge.app"
-            // that no longer exists is a leftover of a removed copy. Anything else belongs to someone else.
-            if let other = Bundle(url: resolved) {
-                return other.bundleIdentifier == Bundle.main.bundleIdentifier ? .outdated : .conflict
-            }
-            let dangling = !fm.fileExists(atPath: resolved.path)
-            return dangling && resolved.lastPathComponent == "Ledge.app" ? .outdated : .conflict
+            // Another copy of Ledge (same bundle id) is ours to update. A link whose target cannot be
+            // checked (missing, on an unplugged disk) is left alone, like anything else that is not ours.
+            if let other = Bundle(url: resolved), other.bundleIdentifier == Bundle.main.bundleIdentifier { return .outdated }
+            return .conflict
         }
         return fm.fileExists(atPath: pdfServiceLink.path) ? .conflict : .notInstalled
     }

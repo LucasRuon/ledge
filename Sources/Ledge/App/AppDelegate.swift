@@ -27,12 +27,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .min(by: launchedBefore)
     }
 
+    private var started = false
+    private var pendingForwards = 0
+    private var launchWindowOver = false
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if runningCopy != nil {
-            // Give a moment for URLs and files that launched this copy to be forwarded.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
-            return
+        guard runningCopy != nil else { return startUp() }
+        // Give URLs and files that launched this copy a moment to arrive and be forwarded.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.launchWindowOver = true
+            self?.finishForwarding()
         }
+    }
+
+    /// Quits once everything reached the running copy; takes over if forwarding failed.
+    private func finishForwarding() {
+        guard launchWindowOver, pendingForwards == 0 else { return }
+        if runningCopy != nil { NSApp.terminate(nil) } else { startUp() }
+    }
+
+    private func startUp() {
+        guard !started else { return }
+        started = true
         NSApp.mainMenu = makeMainMenu()
         NSApp.servicesProvider = ServicesProvider(shelf: shelf)
         NSUpdateDynamicServices()
@@ -69,10 +85,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Files opened with Ledge (Finder's Open With, `open -a Ledge`, a Quick Action) land on the shelf;
     /// `ledge://` links run commands.
     func application(_ application: NSApplication, open urls: [URL]) {
-        if let copy = runningCopy, let bundle = copy.bundleURL {
-            NSWorkspace.shared.open(urls, withApplicationAt: bundle, configuration: NSWorkspace.OpenConfiguration())
+        if let copy = runningCopy, !copy.isTerminated, let bundle = copy.bundleURL {
+            pendingForwards += 1
+            NSWorkspace.shared.open(urls, withApplicationAt: bundle, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.pendingForwards -= 1
+                    if error != nil {
+                        // The running copy did not take them: this copy becomes the one that runs.
+                        self.runningCopy = nil
+                        self.startUp()
+                        self.application(application, open: urls)
+                    }
+                    self.finishForwarding()
+                }
+            }
             return
         }
+        runningCopy = nil
         // Temporary files (a PDF from the print dialog, for example) disappear soon: keep a copy.
         let files = urls.filter(\.isFileURL).map { store.keepingCopyIfTemporary($0) }
         if !files.isEmpty {
