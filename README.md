@@ -14,14 +14,14 @@ A native macOS app built with Swift, SwiftUI and Liquid Glass.
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Version 0.4.0](https://img.shields.io/badge/version-0.4.0-blue)
+![Version 0.5.0](https://img.shields.io/badge/version-0.5.0-blue)
 ![MIT license](https://img.shields.io/badge/license-MIT-green)
 
 **[Website](https://lucasruon.github.io/ledge/)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
 
 </div>
 
-> **Status:** early preview (0.4). The name is a working title.
+> **Status:** early preview (0.5). The name is a working title.
 
 ## Why
 
@@ -60,7 +60,10 @@ the mouse button while juggling windows. Ledge gives the item somewhere to rest.
 - **Recordable shortcut** to show or hide the shelf.
 - **Ignored apps** and a hold key (fn or Shift) to keep the shelf away.
 - **English and Portuguese (Brazil).** Follows macOS or your choice in Settings.
-- **Private:** no network access, no analytics, no accounts.
+- **VoiceOver:** every item is read by what it is (file, stack, text or link; pinned), with open,
+  Quick Look, show in Finder, copy, pin, split and remove as actions.
+- **Private:** no analytics, no accounts, no network access. The only exception is an optional,
+  off-by-default daily check that asks GitHub for the latest release; Ledge never installs anything itself.
 
 ### Keyboard (when the shelf is focused)
 
@@ -89,6 +92,7 @@ git clone https://github.com/LucasRuon/ledge
 cd ledge
 ./scripts/build.sh --install   # builds build/Ledge.app and copies it to /Applications
 ./scripts/build.sh --test      # runs the built-in self test
+bash Tests/signing-tests.sh    # tests the certificate script and signing choices (temporary keychains)
 ./scripts/screenshots.sh       # retakes the website screenshots (asks for Screen Recording once)
 ```
 
@@ -111,6 +115,19 @@ Ledge also answers `ledge://` links, for scripts and launchers:
 | `ledge://restore` · `clear` | Restore removed items · remove unpinned items |
 
 From the terminal: `open -a Ledge file.pdf` or `open "ledge://add?text=Hi"`.
+
+## Releasing
+
+Bump `CFBundleShortVersionString` (and `CFBundleVersion`) in `Resources/Info.plist` and add
+`docs/releases/<version>.md` in the same pull request. The pull request check builds a test DMG;
+once merged, GitHub Actions builds the DMG signed with the "Ledge" certificate and publishes the
+release. The certificate comes from two repository secrets, set once from the files made by
+`scripts/make-signing-cert.sh`:
+
+```sh
+base64 -i ~/Documents/Ledge-assinatura/ledge-assinatura.p12 | gh secret set LEDGE_SIGN_P12
+gh secret set LEDGE_SIGN_P12_PASSWORD < ~/Documents/Ledge-assinatura/ledge-assinatura-senha.txt
+```
 
 ## How it works
 

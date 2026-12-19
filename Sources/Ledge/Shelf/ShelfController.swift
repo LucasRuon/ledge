@@ -674,6 +674,7 @@ final class ShelfController {
         menu.addItem(hide)
         menu.addItem(.separator())
         menu.addItem(ActionItem(String(localized: "About Ledge"), symbol: "info.circle") { [weak self] in self?.onAbout?() })
+        if let update = UpdateChecker.shared.menuItem() { menu.addItem(update) }
         menu.addItem(ActionItem(String(localized: "Settings…"), symbol: "gearshape") { [weak self] in self?.onOpenSettings?() })
         menu.addItem(.separator())
         menu.addItem(ActionItem(String(localized: "Quit Ledge"), symbol: "power") { NSApp.terminate(nil) })

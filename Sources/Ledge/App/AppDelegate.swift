@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         shelf.start()
         IntentBridge.shelf = shelf
+        UpdateChecker.shared.start()
         applyPreferences()
         prefs.changed
             .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
@@ -220,6 +221,10 @@ extension AppDelegate: NSMenuDelegate {
     /// Rebuilt each time so titles and enabled states are current.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        if let update = UpdateChecker.shared.menuItem() {
+            menu.addItem(update)
+            menu.addItem(.separator())
+        }
         let toggle = ActionItem(shelf.isVisible ? String(localized: "Hide Shelf") : String(localized: "Show Shelf"),
                                 symbol: "sidebar.right") { [weak self] in self?.shelf.toggle() }
         if let hotkey = prefs.hotkey { toggle.toolTip = hotkey.label }

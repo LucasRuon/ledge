@@ -95,4 +95,23 @@ struct ShelfItem: Codable, Identifiable, Hashable {
             if let url = URL(string: link) { [url as NSURL] } else { [link as NSString] }
         }
     }
+
+    /// What VoiceOver reads: the kind, the name or a short preview, then pinned / in the Trash.
+    var accessibilityDescription: String {
+        var parts: [String] = []
+        switch content {
+        case .files(let refs) where refs.count > 1:
+            parts.append(String(format: String(localized: "Stack of %lld files"), refs.count))
+            parts.append(refs.prefix(3).map { ($0.path as NSString).lastPathComponent }.joined(separator: ", "))
+        case .files:
+            parts.append(String(format: String(localized: "File %@"), title))
+        case .text(let text):
+            parts.append(String(format: String(localized: "Text: %@"), String(text.prefix(120))))
+        case .link(let link):
+            parts.append(String(format: String(localized: "Link: %@"), link))
+        }
+        if pinned { parts.append(String(localized: "pinned")) }
+        if isMissing { parts.append(String(localized: "Moved to Trash")) }
+        return parts.joined(separator: ", ")
+    }
 }

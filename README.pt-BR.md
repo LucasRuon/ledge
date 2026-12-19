@@ -14,14 +14,14 @@ Um app nativo para macOS feito em Swift, SwiftUI e Liquid Glass.
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Versão 0.4.0](https://img.shields.io/badge/vers%C3%A3o-0.4.0-blue)
+![Versão 0.5.0](https://img.shields.io/badge/vers%C3%A3o-0.5.0-blue)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 
 **[Site](https://lucasruon.github.io/ledge/?lang=pt)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
 
 </div>
 
-> **Status:** prévia inicial (0.4). O nome é provisório.
+> **Status:** prévia inicial (0.5). O nome é provisório.
 
 ## Por quê
 
@@ -60,7 +60,10 @@ botão do mouse enquanto troca de janela. O Ledge dá um lugar para o item desca
 - **Atalho personalizável** para mostrar ou ocultar a prateleira.
 - **Apps ignorados** e uma tecla para segurar (fn ou Shift) que mantém a prateleira longe.
 - **Inglês e português (Brasil).** Segue o macOS ou a sua escolha em Ajustes.
-- **Privado:** sem acesso à internet, sem análises, sem contas.
+- **VoiceOver:** cada item é lido pelo que é (arquivo, pilha, texto ou link; fixado), com abrir,
+  Visualização Rápida, mostrar no Finder, copiar, fixar, separar e remover como ações.
+- **Privado:** sem análises, sem contas, sem acesso à internet. A única exceção é uma verificação
+  diária opcional, desligada por padrão, que pergunta ao GitHub qual é a versão mais recente; o Ledge nunca instala nada sozinho.
 
 ### Teclado (com a prateleira em foco)
 
@@ -89,6 +92,7 @@ git clone https://github.com/LucasRuon/ledge
 cd ledge
 ./scripts/build.sh --install   # gera build/Ledge.app e copia para /Applications
 ./scripts/build.sh --test      # roda o autoteste embutido
+bash Tests/signing-tests.sh    # testa o script do certificado e a escolha da assinatura (keychains temporários)
 ./scripts/screenshots.sh       # refaz as capturas do site (pede Gravação de Tela uma vez)
 ```
 
@@ -112,6 +116,19 @@ O Ledge também responde a links `ledge://`, para scripts e lançadores:
 | `ledge://restore` · `clear` | Restaura removidos · remove os não fixados |
 
 No terminal: `open -a Ledge arquivo.pdf` ou `open "ledge://add?text=Oi"`.
+
+## Publicar uma versão
+
+Aumente `CFBundleShortVersionString` (e `CFBundleVersion`) em `Resources/Info.plist` e adicione
+`docs/releases/<versão>.md` no mesmo pull request. A verificação do pull request gera um DMG de teste;
+depois do merge, o GitHub Actions gera o DMG assinado com o certificado "Ledge" e publica a versão.
+O certificado vem de dois secrets do repositório, configurados uma vez a partir dos arquivos criados por
+`scripts/make-signing-cert.sh`:
+
+```sh
+base64 -i ~/Documents/Ledge-assinatura/ledge-assinatura.p12 | gh secret set LEDGE_SIGN_P12
+gh secret set LEDGE_SIGN_P12_PASSWORD < ~/Documents/Ledge-assinatura/ledge-assinatura-senha.txt
+```
 
 ## Como funciona
 
