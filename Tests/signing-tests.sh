@@ -51,6 +51,8 @@ ledge_sha1s() { # SHA-1 hashes of Ledge certificates in this keychain
     security find-certificate -a -c Ledge -Z "$1" 2>/dev/null | awk '/^SHA-1 hash:/{print $3}'
 }
 lower() { tr 'A-F' 'a-f'; }
+# No Ledge certificate in a keychain that can still be read (an unreadable keychain is not "empty").
+no_ledge_cert() { security show-keychain-info "$1" >/dev/null 2>&1 && [ -z "$(ledge_sha1s "$1")" ]; }
 requirement() { codesign -d -r- "$1" 2>/dev/null; }
 
 # --- make-signing-cert.sh -------------------------------------------------------------------------------
@@ -115,17 +117,18 @@ cert_created_signs() {
     # Reject a destination inside the repository before creating files.
     [ "$inrepo_rc" != 0 ] || return 1
     [ ! -e "$here/build/signing-in-repo-$run_id" ] || return 1
-    [ -z "$(ledge_sha1s "$empty_kc")" ] || return 1
+    no_ledge_cert "$empty_kc" || return 1
     # The default is the login keychain.
     [ "$login_rc" = 1 ] || return 1
     grep -q "find-certificate.*$root/mock-login.keychain-db" "$root/security-login.log" || return 1
     [ ! -e "$root/signing-login" ]
 }
 check "new certificate signs an executable and exports a p12" cert_created_signs
+remove_own "$here/build/signing-in-repo-$run_id" # only exists if the refusal regressed: never leave a key in the repository
 
 other_case_refused() {
     [ "$case_rc" = skip ] && return 0 # case-sensitive volume: the other spelling is another folder
-    [ "$case_rc" != 0 ] && [ ! -e "$here/build/signing-case-$run_id" ] && [ -z "$(ledge_sha1s "$empty_kc")" ]
+    [ "$case_rc" != 0 ] && [ ! -e "$here/build/signing-case-$run_id" ] && no_ledge_cert "$empty_kc"
 }
 check "reject the repository path in different capitalization" other_case_refused
 remove_own "$here/build/signing-case-$run_id"
@@ -146,7 +149,7 @@ make_cert() { # make_cert <folder> → exit code; output in $root/make.log
     LEDGE_KEYCHAIN="$empty_kc" scripts/make-signing-cert.sh "$1" > "$root/make.log" 2>&1 || rc=$?
     echo "$rc"
 }
-refused() { [ "$1" = 2 ] && [ -z "$(ledge_sha1s "$empty_kc")" ]; }
+refused() { [ "$1" = 2 ] && no_ledge_cert "$empty_kc"; }
 
 saved_password_kept() {
     local dir="$root/pass-exists"
