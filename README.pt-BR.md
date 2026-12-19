@@ -14,14 +14,14 @@ Um app nativo para macOS feito em Swift, SwiftUI e Liquid Glass.
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Versão 0.1.0](https://img.shields.io/badge/vers%C3%A3o-0.1.0-blue)
+![Versão 0.2.0](https://img.shields.io/badge/vers%C3%A3o-0.2.0-blue)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 
 **[Site](https://lucasruon.github.io/ledge/?lang=pt)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
 
 </div>
 
-> **Status:** prévia inicial (0.1). O nome é provisório.
+> **Status:** prévia inicial (0.2). O nome é provisório.
 
 ## Por quê
 
@@ -67,8 +67,8 @@ O atalho global para mostrar ou ocultar a prateleira é <kbd>⌃</kbd><kbd>⌥</
 
 ## Instalação
 
-Baixe a [versão mais recente](https://github.com/LucasRuon/ledge/releases/latest), descompacte e mova o
-**Ledge.app** para Aplicativos. As prévias ainda não são notarizadas: na primeira vez o macOS bloqueia
+Baixe a [versão mais recente](https://github.com/LucasRuon/ledge/releases/latest), abra o .dmg e arraste o
+**Ledge** para Aplicativos. As prévias ainda não são notarizadas: na primeira vez o macOS bloqueia
 o app; abra **Ajustes do Sistema › Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
 
 Ou compile você mesmo (Xcode 26 ou mais recente):

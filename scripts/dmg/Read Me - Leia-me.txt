@@ -1,0 +1,22 @@
+LEDGE
+=====
+
+English
+-------
+1. Drag Ledge to the Applications folder.
+2. Open Ledge from Applications. This preview is not notarized: the first time,
+   macOS blocks it. Open System Settings > Privacy & Security and click
+   "Open Anyway".
+3. Start dragging anything: the shelf appears at the edge of the screen.
+
+Website: https://lucasruon.github.io/ledge/
+
+Português
+---------
+1. Arraste o Ledge para a pasta Aplicativos.
+2. Abra o Ledge em Aplicativos. Esta prévia não é notarizada: na primeira vez
+   o macOS bloqueia. Abra Ajustes do Sistema > Privacidade e Segurança e clique
+   em "Abrir Mesmo Assim".
+3. Comece a arrastar qualquer coisa: a prateleira aparece na borda da tela.
+
+Site: https://lucasruon.github.io/ledge/?lang=pt
