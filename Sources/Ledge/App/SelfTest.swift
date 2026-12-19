@@ -253,6 +253,18 @@ enum SelfTest {
         }
         check(kinds == ["link https://example.com/a", "file Beach.jpeg", "text a note", "file \(String(localized: "Image")).png"],
               "shared links, data and text keep their kind and name; TIFF becomes PNG; other schemes are ignored")
+
+        // A two-page TIFF stays TIFF: PNG would keep only the first page.
+        let page = { (color: NSColor) -> NSBitmapImageRep in
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
+                                       hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            rep.setColor(color, atX: 0, y: 0)
+            return rep
+        }
+        let twoPages = NSBitmapImageRep.tiffRepresentationOfImageReps(in: [page(.red), page(.blue)], using: .none, factor: 0)
+        check(twoPages.map { PasteboardImporter.pngData(fromTIFF: $0) == nil } == true
+                && PasteboardImporter.pngData(fromTIFF: image.tiffRepresentation ?? Data()) != nil,
+              "only single-page TIFFs become PNG")
     }
 
     /// The built app carries the Shortcuts actions and the Share extension (skipped outside the bundle).

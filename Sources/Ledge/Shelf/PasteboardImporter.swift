@@ -54,8 +54,16 @@ enum PasteboardImporter {
         return false
     }
 
-    private static func pngData(fromTIFF data: Data) -> Data? {
-        NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])
+    /// PNG for a single image, even with several resolutions (1x and 2x of the same size in points);
+    /// nil for real pages, which stay TIFF so none is lost.
+    static func pngData(fromTIFF data: Data) -> Data? {
+        let reps = NSBitmapImageRep.imageReps(with: data).compactMap { $0 as? NSBitmapImageRep }
+        guard let first = reps.first else { return nil }
+        let pixelSizes = Set(reps.map { "\($0.pixelsWide)x\($0.pixelsHigh)" })
+        let resolutionsOfOne = reps.allSatisfy { $0.size == first.size } && pixelSizes.count == reps.count
+        guard reps.count == 1 || resolutionsOfOne,
+              let largest = reps.max(by: { $0.pixelsWide < $1.pixelsWide }) else { return nil }
+        return largest.representation(using: .png, properties: [:])
     }
 
     private static let promiseQueue: OperationQueue = {

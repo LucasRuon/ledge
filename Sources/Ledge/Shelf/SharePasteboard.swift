@@ -31,7 +31,7 @@ enum SharePasteboard {
             if let dataType, let data = item.data(forType: .init(dataType.identifier)), !data.isEmpty {
                 let name = suggested ?? (dataType.conforms(to: .image) ? String(localized: "Image") : nil)
                 // TIFF is how apps hold images in memory; PNG is smaller and opens everywhere.
-                if dataType == .tiff, let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) {
+                if dataType == .tiff, let png = PasteboardImporter.pngData(fromTIFF: data) {
                     added = store.add(data: png, type: .png, suggestedName: name) != nil || added
                 } else {
                     added = store.add(data: data, type: dataType, suggestedName: name) != nil || added

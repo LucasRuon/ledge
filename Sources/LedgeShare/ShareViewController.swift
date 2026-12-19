@@ -76,7 +76,9 @@ final class ShareViewController: NSViewController {
             let pasteboard = NSPasteboard(name: .init(Self.pasteboardPrefix + id.uuidString))
             pasteboard.clearContents()
             if pasteboard.writeObjects(items), let command = URL(string: "ledge://share?id=\(id.uuidString)") {
-                failed = (try? await NSWorkspace.shared.open([command], withApplicationAt: ledge, configuration: configuration)) == nil || failed
+                let opened = (try? await NSWorkspace.shared.open([command], withApplicationAt: ledge, configuration: configuration)) != nil
+                if !opened { pasteboard.releaseGlobally() } // Ledge never got the command: free the data now
+                failed = !opened || failed
             } else {
                 pasteboard.releaseGlobally()
                 failed = true
