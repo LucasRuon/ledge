@@ -25,6 +25,8 @@ final class ShelfController {
     /// Opened on purpose (shortcut, menu): stays until the pointer has visited it and left.
     private var openedByUser = false
     private var edgeMonitor: Any?
+    /// Global monitors skip Ledge's own windows (Settings could sit at the edge), so a local one covers those.
+    private var localEdgeMonitor: Any?
     private var lastEdgeReveal: TimeInterval = 0
 
     var onOpenSettings: (() -> Void)?
@@ -103,9 +105,14 @@ final class ShelfController {
             edgeMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] _ in
                 MainActor.assumeIsolated { self?.checkEdge() }
             }
-        } else if !wanted, let monitor = edgeMonitor {
-            NSEvent.removeMonitor(monitor)
+            localEdgeMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved]) { [weak self] event in
+                MainActor.assumeIsolated { self?.checkEdge() }
+                return event
+            }
+        } else if !wanted {
+            for monitor in [edgeMonitor, localEdgeMonitor].compactMap({ $0 }) { NSEvent.removeMonitor(monitor) }
             edgeMonitor = nil
+            localEdgeMonitor = nil
         }
     }
 
