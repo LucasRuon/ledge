@@ -122,10 +122,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-    # One publication at a time; each re-checks what is already out before creating anything.
-    concurrency:
-      group: publish-release
-      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.build.outputs.version }}
@@ -145,8 +141,15 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             skip "Release $TAG already exists (left unchanged)."
           fi
+          # Only the newest commit on main publishes. Older runs step aside, so the release is always built
+          # from the latest code for its version, and two runs can never publish at once.
+          git fetch -q origin main
+          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
+            skip "main has moved past this commit; the newest run publishes."
+          fi
           # A tag made meanwhile (without a release) may point elsewhere: never attach this DMG to it.
-          if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+          tags=$(git ls-remote --tags origin "refs/tags/$TAG") || { echo "::error::Could not list tags."; exit 1; }
+          if [ -n "$tags" ]; then
             echo "::error::Tag $TAG appeared during the build. Check it and publish by hand."; exit 1
           fi
           # Another run may have published a newer version meanwhile: never put an older one on top.
@@ -160,12 +163,6 @@ jobs:
           fi
           if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
             skip "$latest is already out and is newer than $VERSION."
-          fi
-          # The commit that publishes must still carry this version (a later commit may have bumped it).
-          git fetch -q origin main
-          head_version=$(git show origin/main:Resources/Info.plist | python3 -c 'import plistlib,sys; print(plistlib.loads(sys.stdin.buffer.read())["CFBundleShortVersionString"])')
-          if [ "$head_version" != "$VERSION" ]; then
-            skip "main is now at $head_version; its own run publishes that version instead of $VERSION."
           fi
           dmg="dist/Ledge-$VERSION.dmg"
           (cd dist && sha256sum -c "Ledge-$VERSION.dmg.sha256")
