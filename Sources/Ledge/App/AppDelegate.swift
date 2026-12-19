@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Quits once everything reached the running copy; takes over if forwarding failed.
     private func finishForwarding() {
         guard launchWindowOver, pendingForwards == 0 else { return }
+        if runningCopy?.isTerminated == true { runningCopy = nil } // it quit meanwhile: this copy runs instead
         if runningCopy != nil { NSApp.terminate(nil) } else { startUp() }
     }
 
