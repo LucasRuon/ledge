@@ -43,7 +43,10 @@ botão do mouse enquanto troca de janela. O Ledge dá um lugar para o item desca
 - **Pilhas:** arquivos soltos juntos viajam juntos. Separe ou junte quando quiser.
 - **Visualização Rápida**, Abrir com, Mostrar no Finder, Copiar e Compartilhar.
 - **Fixe** itens para que fiquem depois de arrastados ou de “Remover tudo”. **⌘Z** restaura.
-- **Menu Serviços** (“Adicionar ao Ledge”) e **⌘V** para adicionar o que está copiado.
+- **Renomear, Mover para… e Copiar para…** direto da prateleira.
+- **Vários jeitos de adicionar:** menu Serviços (“Adicionar ao Ledge”), *Abrir com › Ledge* no
+  Finder, soltar no ícone da barra de menus, **⌘V** na prateleira ou **⌘C duas vezes** em qualquer app (opcional).
+- **Atalho personalizável** para mostrar ou ocultar a prateleira.
 - **Apps ignorados** e uma tecla para segurar (fn ou Shift) que mantém a prateleira longe.
 - **Inglês e português (Brasil).** Segue o macOS ou a sua escolha em Ajustes.
 - **Privado:** sem acesso à internet, sem análises, sem contas.
@@ -64,7 +67,11 @@ O atalho global para mostrar ou ocultar a prateleira é <kbd>⌃</kbd><kbd>⌥</
 
 ## Instalação
 
-Baixe a versão mais recente ou compile (Xcode 26 ou mais recente):
+Baixe a [versão mais recente](https://github.com/LucasRuon/ledge/releases/latest), descompacte e mova o
+**Ledge.app** para Aplicativos. As prévias ainda não são notarizadas: na primeira vez o macOS bloqueia
+o app; abra **Ajustes do Sistema › Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
+
+Ou compile você mesmo (Xcode 26 ou mais recente):
 
 ```sh
 git clone https://github.com/LucasRuon/ledge
@@ -72,6 +79,21 @@ cd ledge
 ./scripts/build.sh --install   # gera build/Ledge.app e copia para /Applications
 ./scripts/build.sh --test      # roda o autoteste embutido
 ```
+
+## Automação
+
+O Ledge responde a links `ledge://`, então o app Atalhos (*Abrir URL*), scripts e lançadores podem controlá-lo:
+
+| URL | Faz |
+|---|---|
+| `ledge://show` · `hide` · `toggle` | Mostra, oculta ou alterna a prateleira |
+| `ledge://add?text=Olá` | Adiciona um trecho de texto |
+| `ledge://add?url=https://example.com` | Adiciona um link |
+| `ledge://add?path=/caminho/a&path=/caminho/b` | Adiciona arquivos existentes (vários viram pilha) |
+| `ledge://clipboard` | Adiciona o que está copiado |
+| `ledge://restore` · `clear` | Restaura removidos · remove os não fixados |
+
+No terminal: `open -a Ledge arquivo.pdf` ou `open "ledge://add?text=Oi"`.
 
 ## Como funciona
 
@@ -85,9 +107,8 @@ cd ledge
 
 ## Próximos passos
 
-- Atalhos (App Intents): adicionar, obter e limpar itens.
-- Extensão de compartilhamento e Ação Rápida no Finder.
-- Gravador de atalho personalizado; renomear/mover pela prateleira.
+- Ações nativas no app Atalhos (App Intents).
+- Extensão de compartilhamento.
 - Versões assinadas e notarizadas.
 
 ## Créditos
