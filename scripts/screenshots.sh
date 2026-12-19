@@ -14,7 +14,7 @@ APP="${LEDGE_APP:-/Applications/Ledge.app}"
 DOMAIN=io.github.lucasruon.ledge
 SHELF="$HOME/Library/Application Support/Ledge/shelf.json"
 OUT=site/images
-WORK="$(mktemp -d)"
+WORK="$(mktemp -d /tmp/ledge-screenshots.XXXXXX)" # plain characters: its paths go into ledge:// links
 [ -d "$APP" ] || { echo "Ledge is not at $APP (set LEDGE_APP)." >&2; exit 1; }
 
 # Everything that can fail on its own happens before Ledge or its data are touched.
@@ -25,9 +25,16 @@ mkdir -p "$WORK/samples-out" "$OUT"
 "$WORK/samples" "$WORK/samples-out"
 S="$WORK/samples-out"
 
-# Quit Ledge first so nothing is written to the shelf after the backup.
+# Quit Ledge first so nothing is written to the shelf after the backup; remember which copy was open.
 was_running=false
-if pgrep -x Ledge >/dev/null; then was_running=true; fi
+running_app="$APP"
+if pid="$(pgrep -x Ledge | head -n 1)" && [ -n "$pid" ]; then
+  was_running=true
+  binary="$(ps -o comm= -p "$pid")"
+  running_app="${binary%/Contents/MacOS/*}"
+fi
+reopen() { if [ "$was_running" = true ]; then open "$running_app"; fi; }
+trap 'reopen; rm -rf "$WORK"' EXIT
 pkill -x Ledge 2>/dev/null || true
 sleep 1
 
@@ -37,7 +44,6 @@ had_shelf=false
 if [ -e "$SHELF" ]; then
   cp "$SHELF" "$WORK/shelf.json" || {
     echo "Could not back up $SHELF; nothing was changed." >&2
-    if [ "$was_running" = true ]; then open "$APP"; fi
     exit 1
   }
   had_shelf=true
@@ -50,7 +56,7 @@ restore() {
   if [ "$had_shelf" = true ]; then cp "$WORK/shelf.json" "$SHELF"; else rm -f "$SHELF"; fi
   if [ -n "$saved_appearance" ]; then defaults write "$DOMAIN" appearance "$saved_appearance"; else defaults delete "$DOMAIN" appearance 2>/dev/null || true; fi
   if [ -n "$saved_size" ]; then defaults write "$DOMAIN" shelfSize "$saved_size"; else defaults delete "$DOMAIN" shelfSize 2>/dev/null || true; fi
-  if [ "$was_running" = true ]; then open "$APP"; fi
+  reopen
   rm -rf "$WORK"
   echo "Your shelf and settings are back."
 }
