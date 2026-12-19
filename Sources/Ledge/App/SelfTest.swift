@@ -170,6 +170,8 @@ enum SelfTest {
                 && release(["tag_name": "v0..6.0", "html_url": page]) == nil
                 && release(["tag_name": "v6.", "html_url": page]) == nil
                 && release(["tag_name": "v9223372036854775808.0.0", "html_url": page]) == nil
+                && release(["tag_name": "v1.-2.0", "html_url": page]) == nil
+                && release(["tag_name": "v1.+2.0", "html_url": page]) == nil
                 && release(["tag_name": "v0.6.0", "html_url": page, "prerelease": true]) == nil,
               "pre-releases and odd tags are ignored")
 
