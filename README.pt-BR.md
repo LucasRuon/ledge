@@ -14,14 +14,14 @@ Um app nativo para macOS feito em Swift, SwiftUI e Liquid Glass.
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Versão 0.3.0](https://img.shields.io/badge/vers%C3%A3o-0.3.0-blue)
+![Versão 0.4.0](https://img.shields.io/badge/vers%C3%A3o-0.4.0-blue)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 
 **[Site](https://lucasruon.github.io/ledge/?lang=pt)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
 
 </div>
 
-> **Status:** prévia inicial (0.3). O nome é provisório.
+> **Status:** prévia inicial (0.4). O nome é provisório.
 
 ## Por quê
 
@@ -51,7 +51,10 @@ botão do mouse enquanto troca de janela. O Ledge dá um lugar para o item desca
 - **Renomear, Mover para… e Copiar para…** direto da prateleira.
 - **Vários jeitos de adicionar:** menu Serviços (“Adicionar ao Ledge”), *Abrir com › Ledge* no
   Finder, soltar no ícone da barra de menus, **⌘V** na prateleira, **⌘C duas vezes** em qualquer app (opcional),
-  fotos e digitalizações do **iPhone ou iPad** (Câmera de Continuidade) e PDFs de qualquer **janela de impressão**.
+  fotos e digitalizações do **iPhone ou iPad** (Câmera de Continuidade), PDFs de qualquer **janela de impressão**
+  e **Compartilhar › Ledge** no menu de compartilhar de qualquer app.
+- **Ações no app Atalhos:** adicione arquivos, texto, links ou a área de transferência, mostre, oculte,
+  restaure, limpe e obtenha os arquivos da prateleira pelo app Atalhos, pelo Spotlight ou pela Siri.
 - **Arraste para fora do seu jeito:** segure fn ao soltar para manter (ou remover) o item só desta vez, e
   ofereça imagens também em PNG ou JPEG, se quiser.
 - **Atalho personalizável** para mostrar ou ocultar a prateleira.
@@ -90,7 +93,13 @@ cd ledge
 
 ## Automação
 
-O Ledge responde a links `ledge://`, então o app Atalhos (*Abrir URL*), scripts e lançadores podem controlá-lo:
+No app **Atalhos**, procure por “Ledge”: *Adicionar arquivos ao Ledge*, *Adicionar texto ao Ledge*,
+*Adicionar link ao Ledge*, *Adicionar a área de transferência ao Ledge*, *Mostrar o Ledge*, *Ocultar o Ledge*,
+*Restaurar itens removidos*, *Limpar o Ledge* e *Obter arquivos do Ledge*. “Mostrar o Ledge”,
+“Adicionar a área de transferência ao Ledge” e “Restaurar itens removidos no Ledge” também funcionam no
+Spotlight e na Siri, sem configurar nada.
+
+O Ledge também responde a links `ledge://`, para scripts e lançadores:
 
 | URL | Faz |
 |---|---|
@@ -112,11 +121,13 @@ No terminal: `open -a Ledge arquivo.pdf` ou `open "ledge://add?text=Oi"`.
 - Arquivos são guardados como bookmarks e continuam funcionando depois de renomear ou mover.
 - Dados sem arquivo (uma imagem do navegador, um arquivo prometido) vão para
   `~/Library/Application Support/Ledge/Inbox` e são apagados quando não são mais usados.
+- A extensão de compartilhamento roda isolada (sandbox). Ela abre os arquivos compartilhados com o Ledge
+  (como o *Abrir com*) e entrega links, textos e imagens por um pasteboard privado.
+- As ações do Atalhos são App Intents. O `scripts/build.sh` pede ao compilador os valores constantes
+  e roda o `appintentsmetadataprocessor` do Xcode, como faria um build no Xcode.
 
 ## Próximos passos
 
-- Ações nativas no app Atalhos (App Intents).
-- Extensão de compartilhamento.
 - Versões assinadas e notarizadas.
 
 ## Créditos

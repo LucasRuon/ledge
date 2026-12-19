@@ -11,6 +11,12 @@ root = pathlib.Path(__file__).resolve().parent.parent
 src = "\n".join(p.read_text() for p in (root / "Sources").rglob("*.swift"))
 keys = set(re.findall(r'String\(localized: "((?:[^"\\]|\\.)*)"', src))
 keys |= set(re.findall(r'\bText\("((?:[^"\\]|\\.)*)"\)', src))
+# Shortcuts actions: every literal in LedgeIntents.swift is shown to people; "\(\.$files)" is "${files}".
+intents = (root / "Sources/Ledge/App/LedgeIntents.swift").read_text()
+intents = "\n".join(l for l in intents.splitlines() if not l.lstrip().startswith("//"))
+keys |= {re.sub(r'\\\(\\\.\$(\w+)\)', r'${\1}', k) for k in re.findall(r'"((?:[^"\\]|\\.)*)"', intents)}
+shortcuts = (root / "Sources/Ledge/App/LedgeShortcuts.swift").read_text()
+keys |= set(re.findall(r'shortTitle: "((?:[^"\\]|\\.)*)"', shortcuts))
 
 entry = re.compile(r'^"((?:[^"\\]|\\.)*)" = "((?:[^"\\]|\\.)*)";$', re.M)
 pt_file = root / "Resources/pt-BR.lproj/Localizable.strings"

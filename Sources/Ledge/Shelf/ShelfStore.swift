@@ -75,17 +75,24 @@ final class ShelfStore: ObservableObject {
     /// Saves raw data (for example a dragged image) into the inbox and adds it as a file.
     @discardableResult
     func add(data: Data, type: UTType, suggestedName: String?) -> ShelfItem? {
+        guard let url = save(data: data, type: type, suggestedName: suggestedName) else { return nil }
+        return add(files: [url], stack: false).first
+    }
+
+    /// Writes data into the inbox without adding it, so several can be added together (as a stack).
+    func save(data: Data, type: UTType, suggestedName: String?) -> URL? {
         let ext = type.preferredFilenameExtension ?? "data"
         let base = (suggestedName?.isEmpty == false ? suggestedName! : String(localized: "Dropped item"))
         let url = uniqueInboxURL(name: base, ext: ext)
-        guard (try? data.write(to: url)) != nil else { return nil }
-        return add(files: [url], stack: false).first
+        return (try? data.write(to: url)) != nil ? url : nil
     }
 
     /// Files in temporary folders are copied into the inbox so they outlive their source.
     func keepingCopyIfTemporary(_ url: URL) -> URL {
         let source = url.resolvingSymlinksInPath() // copy the file itself, never a link to it
-        let temporary = [FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path, "/private/var/folders/", "/private/tmp/"]
+        // resolvingSymlinksInPath drops "/private", so /private/tmp/x comes back as /tmp/x: check both forms.
+        let temporary = [FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path,
+                         "/private/var/folders/", "/var/folders/", "/private/tmp/", "/tmp/"]
         guard temporary.contains(where: { source.path.hasPrefix($0) }) else { return url }
         let copy = uniqueInboxURL(name: url.deletingPathExtension().lastPathComponent, ext: url.pathExtension)
         return (try? FileManager.default.copyItem(at: source, to: copy)) != nil ? copy : url

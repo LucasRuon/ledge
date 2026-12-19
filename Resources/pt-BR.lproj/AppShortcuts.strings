@@ -1,0 +1,5 @@
+"Show ${applicationName}" = "Mostrar o ${applicationName}";
+"Show the ${applicationName} shelf" = "Mostrar a prateleira do ${applicationName}";
+"Add clipboard to ${applicationName}" = "Adicionar a área de transferência ao ${applicationName}";
+"Put the clipboard on ${applicationName}" = "Colocar a área de transferência no ${applicationName}";
+"Restore removed items in ${applicationName}" = "Restaurar itens removidos no ${applicationName}";

@@ -50,8 +50,13 @@ choose_identity() {
   echo "${id:--}"
 }
 
-swift build -c release --arch arm64
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/Ledge"
+# Constant values let appintentsmetadataprocessor describe the Shortcuts actions (Xcode does this itself).
+PROTOCOLS="$PWD/scripts/appintents-protocols.json"
+SWIFT_FLAGS=(-Xswiftc -emit-const-values -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file
+             -Xswiftc -Xfrontend -Xswiftc "$PROTOCOLS")
+swift build -c release --arch arm64 "${SWIFT_FLAGS[@]}"
+BINDIR="$(swift build -c release --arch arm64 "${SWIFT_FLAGS[@]}" --show-bin-path)"
+BIN="$BINDIR/Ledge"
 
 APP="build/Ledge.app"
 rm -rf "$APP"
@@ -67,12 +72,51 @@ if [ ! -f Resources/AppIcon.icns ]; then
   rm -rf "$TMP"
 fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
+BUILD="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' Resources/Info.plist)"
+
+# Shortcuts actions: Contents/Resources/Metadata.appintents.
+make_intents_metadata() {
+  local work consts xcode
+  if ! xcrun --find appintentsmetadataprocessor >/dev/null 2>&1; then
+    echo "WARNING: appintentsmetadataprocessor not found (install Xcode); Shortcuts actions left out." >&2
+    return 1
+  fi
+  consts="$(find "$PWD/.build" -path '*/Ledge.build/Release/*' -name '*.swiftconstvalues' 2>/dev/null || true)"
+  [ -n "$consts" ] || { echo "WARNING: no constant values from the compiler; Shortcuts actions left out." >&2; return 1; }
+  work="$(mktemp -d)"
+  find "$PWD/Sources/Ledge" -name '*.swift' > "$work/sources.txt"
+  printf '%s\n' "$consts" > "$work/consts.txt"
+  xcode="$(xcodebuild -version 2>/dev/null | awk '/Build version/ {print $3}')"
+  xcrun appintentsmetadataprocessor --quiet-warnings --force \
+    --output "$APP/Contents/Resources" --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swift)")")")" \
+    --module-name Ledge --sdk-root "$(xcrun --show-sdk-path)" --xcode-version "${xcode:-0}" \
+    --platform-family macOS --deployment-target 26.0 --target-triple arm64-apple-macos26.0 \
+    --source-file-list "$work/sources.txt" --swift-const-vals-list "$work/consts.txt" >/dev/null 2>"$work/log" \
+    || { cat "$work/log" >&2; rm -rf "$work"; return 1; }
+  rm -rf "$work"
+  grep -q AddFilesIntent "$APP/Contents/Resources/Metadata.appintents/extract.actionsdata"
+}
+if ! make_intents_metadata && [ "$MODE" = "--release" ]; then
+  echo "ERROR: releases need the Shortcuts actions." >&2
+  exit 1
+fi
+
+# Share extension: Contents/PlugIns/LedgeShare.appex, sandboxed, signed before the app.
+APPEX="$APP/Contents/PlugIns/LedgeShare.appex"
+mkdir -p "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
+cp "$BINDIR/LedgeShare" "$APPEX/Contents/MacOS/LedgeShare"
+cp Resources/Share/Info.plist "$APPEX/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set CFBundleShortVersionString $VERSION" -c "Set CFBundleVersion $BUILD" "$APPEX/Contents/Info.plist"
+cp -R Resources/Share/*.lproj "$APPEX/Contents/Resources/"
+cp Resources/AppIcon.icns "$APPEX/Contents/Resources/AppIcon.icns"
 
 IDENTITY="$(choose_identity)"
-ARGS=(--force --options runtime --entitlements Resources/Ledge.entitlements --sign "$IDENTITY")
-if [ "$IDENTITY" != "-" ] && [ ${#KEYCHAIN_ARGS[@]} -gt 0 ]; then ARGS+=(--keychain "${KEYCHAIN_ARGS[0]}"); fi
-codesign "${ARGS[@]}" "$APP"
-codesign --verify --strict "$APP"
+SIGN=(--force --options runtime --sign "$IDENTITY")
+if [ "$IDENTITY" != "-" ] && [ ${#KEYCHAIN_ARGS[@]} -gt 0 ]; then SIGN+=(--keychain "${KEYCHAIN_ARGS[0]}"); fi
+codesign "${SIGN[@]}" --entitlements Resources/Share/LedgeShare.entitlements "$APPEX"
+codesign "${SIGN[@]}" --entitlements Resources/Ledge.entitlements "$APP"
+codesign --verify --strict --deep "$APP"
 if [ "$IDENTITY" = "-" ]; then echo "Built $APP (signed ad hoc)"; else echo "Built $APP (signed with $IDENTITY)"; fi
 
 case "$MODE" in

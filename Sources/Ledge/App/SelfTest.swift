@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// `Ledge --selftest` checks the shelf logic, pasteboard import and translations without UI.
 @MainActor
@@ -95,6 +96,11 @@ enum SelfTest {
 
         // URL commands
         check(URLCommand(URL(string: "ledge://toggle")!) == .toggle, "ledge://toggle parses")
+        let shareID = UUID()
+        check(URLCommand(URL(string: "ledge://share?id=\(shareID.uuidString)")!) == .share(shareID)
+                && URLCommand(URL(string: "ledge://share")!) == nil
+                && URLCommand(URL(string: "ledge://share?id=../x")!) == nil,
+              "ledge://share needs the share's id")
         check(URLCommand(URL(string: "ledge://add?text=Hi%20there")!) == .addText("Hi there"), "ledge://add?text= parses")
         check(URLCommand(URL(string: "ledge://add?url=https://example.com")!) == .addLink(URL(string: "https://example.com")!),
               "ledge://add?url= parses")
@@ -187,6 +193,12 @@ enum SelfTest {
         check(attrs?[.type] as? FileAttributeType == .typeRegular, "a temporary symlink is copied as a real file")
         try? FileManager.default.removeItem(at: tmpLink)
         try? FileManager.default.removeItem(at: tmpFile)
+        // Files under /tmp (the same folder as /private/tmp) are temporary too.
+        let slashTmp = URL(fileURLWithPath: "/tmp/ledge-selftest-\(UUID().uuidString).txt")
+        try? Data("x".utf8).write(to: slashTmp)
+        let keptFromTmp = tempStore.keepingCopyIfTemporary(slashTmp)
+        check(keptFromTmp.path.hasPrefix(tempStore.inbox.path), "a file in /tmp is copied into the inbox")
+        try? FileManager.default.removeItem(at: slashTmp)
 
         // Shortcut
         let prefsSuite = "ledge-selftest-\(UUID().uuidString)"
@@ -204,10 +216,102 @@ enum SelfTest {
         check(AppLanguage.system.resolve(["pt-PT"]) == .portuguese, "European Portuguese falls back to Portuguese (Brazil)")
         check(AppLanguage.system.resolve(["de", "fr"]) == .english, "unsupported languages fall back to English")
 
+        checkShareHandOff(temp)
+        checkBundle()
         checkTranslations()
 
         print(failures == 0 ? "All checks passed" : "\(failures) check(s) failed")
         return failures == 0 ? 0 : 1
+    }
+
+    /// What the Share extension leaves on its pasteboard becomes links, files and text.
+    private static func checkShareHandOff(_ temp: URL) {
+        let store = ShelfStore(directory: temp.appendingPathComponent("share"))
+        let pasteboard = NSPasteboard(name: .init("io.github.lucasruon.ledge.selftest-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        let link = NSPasteboardItem()
+        link.setString("https://example.com/a", forType: .URL)
+        let photo = NSPasteboardItem()
+        photo.setData(Data([0xFF, 0xD8, 0xFF, 0xE0]), forType: .init(UTType.jpeg.identifier))
+        photo.setString("Beach", forType: SharePasteboard.nameType)
+        let note = NSPasteboardItem()
+        note.setString("a note", forType: .string)
+        let script = NSPasteboardItem()
+        script.setString("javascript:alert(1)", forType: .URL)
+        let drawing = NSPasteboardItem()
+        let image = NSImage(size: NSSize(width: 4, height: 4), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+        drawing.setData(image.tiffRepresentation ?? Data(), forType: .tiff)
+        let svg = NSPasteboardItem()
+        svg.setData(Data("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".utf8), forType: .init(UTType.svg.identifier))
+        svg.setString("Logo", forType: SharePasteboard.nameType)
+        pasteboard.clearContents()
+        pasteboard.writeObjects([link, photo, note, script, drawing, svg])
+        check(SharePasteboard.read(pasteboard, into: store), "shared items are added")
+        let kinds = store.items.reversed().map { item -> String in
+            switch item.content {
+            case .link(let url): "link \(url)"
+            case .text(let text): "text \(text)"
+            case .files: "file \(item.fileURLs.first?.lastPathComponent ?? "?")"
+            }
+        }
+        check(kinds == ["link https://example.com/a", "file Beach.jpeg", "text a note", "file \(String(localized: "Image")).png", "file Logo.svg"],
+              "shared links, data (SVG too) and text keep their kind and name; TIFF becomes PNG; other schemes are ignored")
+
+        // A two-page TIFF stays TIFF: PNG would keep only the first page.
+        let page = { (color: NSColor) -> NSBitmapImageRep in
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
+                                       hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            rep.setColor(color, atX: 0, y: 0)
+            return rep
+        }
+        let twoPages = NSBitmapImageRep.tiffRepresentationOfImageReps(in: [page(.red), page(.blue)], using: .none, factor: 0)
+        check(twoPages.map { PasteboardImporter.pngData(fromTIFF: $0) == nil } == true
+                && PasteboardImporter.pngData(fromTIFF: image.tiffRepresentation ?? Data()) != nil,
+              "only single-page TIFFs become PNG")
+    }
+
+    /// The built app carries the Shortcuts actions and the Share extension (skipped outside the bundle).
+    private static func checkBundle() {
+        guard Bundle.main.bundleIdentifier != nil, let resources = Bundle.main.resourceURL else { return }
+        let metadata = resources.appendingPathComponent("Metadata.appintents/extract.actionsdata")
+        let json = (try? Data(contentsOf: metadata)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        let actions = Set((json?["actions"] as? [String: Any] ?? [:]).keys)
+        let expected: Set<String> = ["AddFilesIntent", "AddTextIntent", "AddLinkIntent", "AddClipboardIntent", "ShowShelfIntent",
+                                     "HideShelfIntent", "RestoreRemovedIntent", "ClearShelfIntent", "GetFilesIntent"]
+        check(actions == expected, "the app describes its Shortcuts actions")
+
+        // Every ready-made phrase and every action string is translated.
+        let pt = NSDictionary(contentsOf: resources.appendingPathComponent("pt-BR.lproj/AppShortcuts.strings")) as? [String: String] ?? [:]
+        let ptMain = NSDictionary(contentsOf: resources.appendingPathComponent("pt-BR.lproj/Localizable.strings")) as? [String: String] ?? [:]
+        let shortcuts = json?["autoShortcuts"] as? [[String: Any]] ?? []
+        let phrases = shortcuts.flatMap { ($0["phraseTemplates"] as? [[String: Any]] ?? []).compactMap { $0["key"] as? String } }
+        check(!phrases.isEmpty && phrases.allSatisfy { pt[$0] != nil }, "ready-made Shortcuts phrases are translated")
+        var strings: [String] = []
+        func collect(_ value: Any) {
+            if let dict = value as? [String: Any] {
+                if let key = dict["key"] as? String, dict["alternatives"] != nil { strings.append(key) }
+                dict.values.forEach(collect)
+            } else if let array = value as? [Any] {
+                array.forEach(collect)
+            }
+        }
+        collect(json?["actions"] ?? [:])
+        shortcuts.forEach { collect($0["shortTitle"] ?? [:]) }
+        let untranslated = Set(strings).filter { ptMain[$0] == nil }
+        check(!strings.isEmpty && untranslated.isEmpty, "Shortcuts action titles and descriptions are translated")
+        if !untranslated.isEmpty { print("  untranslated: \(untranslated.sorted())") }
+
+        let appex = Bundle.main.builtInPlugInsURL!.appendingPathComponent("LedgeShare.appex")
+        let info = Bundle(url: appex)?.infoDictionary ?? [:]
+        let point = (info["NSExtension"] as? [String: Any])?["NSExtensionPointIdentifier"] as? String
+        check(point == "com.apple.share-services" && info["CFBundleShortVersionString"] as? String
+                == Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+              "the Share extension is inside the app, with the app's version")
+        func shareKeys(_ lang: String) -> Set<String> {
+            Set((NSDictionary(contentsOf: appex.appendingPathComponent("Contents/Resources/\(lang).lproj/Localizable.strings"))
+                as? [String: String] ?? [:]).keys)
+        }
+        check(!shareKeys("en").isEmpty && shareKeys("en") == shareKeys("pt-BR"), "the Share extension is translated")
     }
 
     /// Every English key must have a Portuguese translation, and vice versa.
@@ -219,7 +323,7 @@ enum SelfTest {
             let url = resources.appendingPathComponent("\(lang).lproj/\(table).strings")
             return Set((NSDictionary(contentsOf: url) as? [String: String] ?? [:]).keys)
         }
-        for table in ["Localizable", "InfoPlist", "ServicesMenu"] {
+        for table in ["Localizable", "InfoPlist", "ServicesMenu", "AppShortcuts"] {
             let en = keys("en", table), pt = keys("pt-BR", table)
             check(!en.isEmpty && en == pt, "\(table).strings has the same keys in English and Portuguese")
             if en != pt {
