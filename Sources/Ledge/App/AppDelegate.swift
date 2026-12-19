@@ -11,12 +11,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var bag: Set<AnyCancellable> = []
     private let clipboardWatcher = ClipboardWatcher()
 
+    /// Another copy (say, /Applications and a build folder) already running: hand everything to it.
+    private var runningCopy: NSRunningApplication?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        runningCopy = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .first { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !$0.isTerminated }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if runningCopy != nil {
+            // Give a moment for URLs and files that launched this copy to be forwarded.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
+            return
+        }
         NSApp.mainMenu = makeMainMenu()
         NSApp.servicesProvider = ServicesProvider(shelf: shelf)
         NSUpdateDynamicServices()
 
         shelf.onOpenSettings = { [weak self] in self?.openSettings() }
+        shelf.onAbout = { [weak self] in self?.showAbout() }
         clipboardWatcher.onDoubleCopy = { [weak self] in self?.shelf.addFromClipboard() }
         let gesture = HotKeyCenter.shared.gesture
         gesture.onDoubleTap = { [weak self] in self?.shelf.addFromClipboard() }
@@ -47,7 +62,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Files opened with Ledge (Finder's Open With, `open -a Ledge`, a Quick Action) land on the shelf;
     /// `ledge://` links run commands.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let files = urls.filter(\.isFileURL)
+        if let copy = runningCopy, let bundle = copy.bundleURL {
+            NSWorkspace.shared.open(urls, withApplicationAt: bundle, configuration: NSWorkspace.OpenConfiguration())
+            return
+        }
+        // Temporary files (a PDF from the print dialog, for example) disappear soon: keep a copy.
+        let files = urls.filter(\.isFileURL).map { store.keepingCopyIfTemporary($0) }
         if !files.isEmpty {
             store.add(files: files, stack: prefs.stackFiles, resolveAliases: prefs.resolveAliases)
             shelf.show()
@@ -58,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        guard runningCopy == nil else { return } // never touch the running copy's data
         store.save()
         store.cleanInbox()
     }
@@ -65,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var registeredHotkey: Hotkey??
 
     private func applyPreferences() {
+        NSApp.appearance = prefs.appearance.nsAppearance
         if prefs.showMenuBarIcon { installStatusItem() } else { removeStatusItem() }
         let hotkey = prefs.hotkey
         if registeredHotkey != .some(hotkey) {
@@ -171,6 +193,9 @@ extension AppDelegate: NSMenuDelegate {
         }
         restore.isEnabled = !store.lastRemoved.isEmpty
         menu.addItem(restore)
+        menu.addItem(.separator())
+        menu.addItem(shelf.positionMenuItem())
+        menu.addItem(shelf.sizeMenuItem())
         menu.addItem(.separator())
         menu.addItem(ActionItem(String(localized: "Settings…"), symbol: "gearshape") { [weak self] in self?.openSettings() })
         menu.addItem(ActionItem(String(localized: "About Ledge"), symbol: "info.circle") { [weak self] in self?.showAbout() })

@@ -53,6 +53,53 @@ enum ShelfSize: String, CaseIterable, Identifiable {
     }
 }
 
+/// Light, dark or the system appearance for the shelf and Settings.
+enum AppAppearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .system: String(localized: "Default")
+        case .light: String(localized: "Light")
+        case .dark: String(localized: "Dark")
+        }
+    }
+    var nsAppearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+/// What a firm press (Force Touch) on an item does.
+enum ForceClickAction: String, CaseIterable, Identifiable {
+    case quickLook, selectAll, revealInFinder, pin
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .quickLook: String(localized: "Quick Look it, or split a stack")
+        case .selectAll: String(localized: "Select everything on the shelf")
+        case .revealInFinder: String(localized: "Show it in Finder")
+        case .pin: String(localized: "Pin it")
+        }
+    }
+}
+
+/// Extra format offered with dragged image files; the receiving app picks what it prefers.
+enum AlternateFormat: String, CaseIterable, Identifiable {
+    case none, png, jpeg
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .none: String(localized: "No alternative")
+        case .png: "PNG"
+        case .jpeg: "JPEG"
+        }
+    }
+}
+
 /// Key that, held during a drag, keeps the shelf from appearing.
 enum SkipKey: String, CaseIterable, Identifiable {
     case function, shift, none
@@ -93,6 +140,12 @@ final class Preferences: ObservableObject {
         static let doubleCopy = "doubleCopyToShelf"
         static let autoHide = "hideWhenNotDragging"
         static let edgeReveal = "revealAtScreenEdge"
+        static let appearance = "appearance"
+        static let growWithItems = "growWithItems"
+        static let forceClick = "forceClickAction"
+        static let haptics = "hapticFeedback"
+        static let alternateFormat = "alternateImageFormat"
+        static let reduceMotion = "reduceMotion"
         static let welcomed = "welcomed"
     }
 
@@ -115,8 +168,14 @@ final class Preferences: ObservableObject {
             Key.ignoredApps: [String](),
             Key.resolveAliases: true,
             Key.doubleCopy: false,
-            Key.autoHide: true,
+            Key.autoHide: false, // like the reference app: a shelf that holds something stays visible
             Key.edgeReveal: true,
+            Key.appearance: AppAppearance.system.rawValue,
+            Key.growWithItems: true,
+            Key.forceClick: ForceClickAction.quickLook.rawValue,
+            Key.haptics: true,
+            Key.alternateFormat: AlternateFormat.none.rawValue,
+            Key.reduceMotion: false,
         ])
         observer = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: defaults, queue: .main
@@ -138,6 +197,15 @@ final class Preferences: ObservableObject {
     var doubleCopy: Bool { defaults.bool(forKey: Key.doubleCopy) }
     var autoHide: Bool { defaults.bool(forKey: Key.autoHide) }
     var edgeReveal: Bool { defaults.bool(forKey: Key.edgeReveal) }
+    var appearance: AppAppearance { value(Key.appearance, .system) }
+    var growWithItems: Bool { defaults.bool(forKey: Key.growWithItems) }
+    var forceClick: ForceClickAction { value(Key.forceClick, .quickLook) }
+    var haptics: Bool { defaults.bool(forKey: Key.haptics) }
+    var alternateFormat: AlternateFormat { value(Key.alternateFormat, .none) }
+    /// The app's own switch or the system's Reduce Motion.
+    var reduceMotion: Bool {
+        defaults.bool(forKey: Key.reduceMotion) || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
 
     /// The show/hide shortcut. Never set means the default; an empty value means the user cleared it.
     var hotkey: Hotkey? {

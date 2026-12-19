@@ -14,14 +14,14 @@ Um app nativo para macOS feito em Swift, SwiftUI e Liquid Glass.
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-1f6bfa)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Versão 0.2.0](https://img.shields.io/badge/vers%C3%A3o-0.2.0-blue)
+![Versão 0.3.0](https://img.shields.io/badge/vers%C3%A3o-0.3.0-blue)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 
 **[Site](https://lucasruon.github.io/ledge/?lang=pt)** · **[Download](https://github.com/LucasRuon/ledge/releases/latest)**
 
 </div>
 
-> **Status:** prévia inicial (0.2). O nome é provisório.
+> **Status:** prévia inicial (0.3). O nome é provisório.
 
 ## Por quê
 
@@ -36,16 +36,24 @@ botão do mouse enquanto troca de janela. O Ledge dá um lugar para o item desca
 ## Recursos
 
 - Prateleira em **Liquid Glass nativo** que acompanha você entre Spaces e apps em tela cheia.
+- **Fora do caminho quando vazia:** oculta até você arrastar algo, e na tela até você tirar tudo
+  (ou oculta entre arrastes também, se preferir). Aparência clara, escura ou do sistema.
 - **Aparece do seu jeito:** quando um arraste começa, ao lado do ponteiro, só na borda
   da tela ou só com um atalho. Esquerda ou direita; topo, centro ou base; três tamanhos.
 - **Guarda de tudo:** arquivos e pastas (por referência, então ficam onde estão),
   imagens e arquivos prometidos por apps como o Fotos, trechos de texto e links.
 - **Pilhas:** arquivos soltos juntos viajam juntos. Separe ou junte quando quiser.
-- **Visualização Rápida**, Abrir com, Mostrar no Finder, Copiar e Compartilhar.
+- **Visualização Rápida**, Abrir com, Mostrar no Finder, Copiar e Compartilhar. O clique forte faz o
+  que você escolher (Visualização Rápida, selecionar tudo, mostrar no Finder ou fixar), com retorno tátil opcional.
+- **Menu da janela** na própria prateleira: posição (borda × topo/centro/base) e tamanho (pequeno,
+  normal, grande; crescer com os itens ou ficar com tamanho para três).
 - **Fixe** itens para que fiquem depois de arrastados ou de “Remover tudo”. **⌘Z** restaura.
 - **Renomear, Mover para… e Copiar para…** direto da prateleira.
 - **Vários jeitos de adicionar:** menu Serviços (“Adicionar ao Ledge”), *Abrir com › Ledge* no
-  Finder, soltar no ícone da barra de menus, **⌘V** na prateleira ou **⌘C duas vezes** em qualquer app (opcional).
+  Finder, soltar no ícone da barra de menus, **⌘V** na prateleira, **⌘C duas vezes** em qualquer app (opcional),
+  fotos e digitalizações do **iPhone ou iPad** (Câmera de Continuidade) e PDFs de qualquer **janela de impressão**.
+- **Arraste para fora do seu jeito:** segure fn ao soltar para manter (ou remover) o item só desta vez, e
+  ofereça imagens também em PNG ou JPEG, se quiser.
 - **Atalho personalizável** para mostrar ou ocultar a prateleira.
 - **Apps ignorados** e uma tecla para segurar (fn ou Shift) que mantém a prateleira longe.
 - **Inglês e português (Brasil).** Segue o macOS ou a sua escolha em Ajustes.

@@ -67,7 +67,7 @@ final class TileMouseView: NSView, NSDraggingSource {
     override func pressureChange(with event: NSEvent) {
         guard event.stage == 2, !forcePressed else { return }
         forcePressed = true
-        MainActor.assumeIsolated { controller?.quickLook(itemID) }
+        MainActor.assumeIsolated { controller?.forceClick(itemID) }
     }
     private var forcePressed = false
 
@@ -105,7 +105,7 @@ final class TileMouseView: NSView, NSDraggingSource {
         var offset: CGFloat = 0
         for item in items {
             let image = controller.dragImage(for: item)
-            for writer in item.pasteboardWriters() {
+            for writer in controller.dragWriters(for: item) {
                 let dragItem = NSDraggingItem(pasteboardWriter: writer)
                 let side = min(bounds.width, 64)
                 let frame = NSRect(x: (bounds.width - side) / 2 + offset, y: (bounds.height - side) / 2 - offset,

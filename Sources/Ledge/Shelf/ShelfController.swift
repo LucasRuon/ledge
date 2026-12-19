@@ -30,6 +30,7 @@ final class ShelfController {
     private var lastEdgeReveal: TimeInterval = 0
 
     var onOpenSettings: (() -> Void)?
+    var onAbout: (() -> Void)?
 
     init(store: ShelfStore, prefs: Preferences? = nil) {
         self.store = store
@@ -42,6 +43,7 @@ final class ShelfController {
         panel.contentView = root
         panel.quickLookSource = quickLook
         panel.onKey = { [weak self] event in self?.handleKey(event) ?? false }
+        panel.onImport = { [weak self] pasteboard in self?.accept(pasteboard, showing: true) ?? false }
 
         watcher.onBegin = { [weak self] drag in self?.dragBegan(drag) }
         watcher.onMove = { [weak self] drag in self?.dragMoved(drag) }
@@ -226,13 +228,14 @@ final class ShelfController {
             panel.setFrame(target, display: true, animate: animated)
             return
         }
-        let slide: CGFloat = point == nil ? (prefs.edge == .left ? -24 : 24) : 0
+        let still = prefs.reduceMotion
+        let slide: CGFloat = point == nil && !still ? (prefs.edge == .left ? -24 : 24) : 0
         panel.setFrame(target.offsetBy(dx: slide, dy: 0), display: false)
         panel.alphaValue = animated ? 0 : 1
         panel.orderFrontRegardless()
         guard animated else { panel.setFrame(target, display: true); return }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.22
+            context.duration = still ? 0.12 : 0.22
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 1
             panel.animator().setFrame(target, display: true)
@@ -281,18 +284,21 @@ final class ShelfController {
         NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main
     }
 
-    /// Height grows with the number of items, up to most of the screen.
+    /// Grows with the number of items (or stays sized for three), up to most of the screen.
     func contentSize(for screen: NSScreen) -> NSSize {
         let tile = prefs.size.tile
         let width = tile + 28
         let itemHeight = tile + 22 + 6
         let chrome: CGFloat = 8 * 2 + 6 * 2
+        let footer: CGFloat = 34
+        let dropZone: CGFloat = state.externalDrag && !store.isEmpty ? tile * 0.7 + 6 : 0
         let height: CGFloat
-        if store.isEmpty {
+        if !prefs.growWithItems {
+            height = 3 * itemHeight + footer + chrome + dropZone
+        } else if store.isEmpty {
             height = tile + 40 + chrome
         } else {
-            let dropZone: CGFloat = state.externalDrag ? tile * 0.7 + 6 : 0
-            height = CGFloat(store.items.count) * itemHeight + 34 + chrome + dropZone
+            height = CGFloat(store.items.count) * itemHeight + footer + chrome + dropZone
         }
         return NSSize(width: width, height: min(height, screen.visibleFrame.height * 0.8))
     }
@@ -337,7 +343,7 @@ final class ShelfController {
         let added = PasteboardImporter.read(pasteboard, into: store, stack: prefs.stackFiles)
         if added {
             shownByDrag = false
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            if prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
             if showing { show() }
         }
         return added
@@ -396,6 +402,27 @@ final class ShelfController {
         quickLookSelection()
     }
 
+    /// Firm press on an item, as chosen in Settings › Force Click.
+    func forceClick(_ id: UUID) {
+        guard let item = store.items.first(where: { $0.id == id }) else { return }
+        switch prefs.forceClick {
+        case .quickLook: item.isStack ? store.split(id) : quickLook(id)
+        case .selectAll: store.selection = Set(store.items.map(\.id))
+        case .revealInFinder: reveal([id])
+        case .pin: store.togglePin([id])
+        }
+        if prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now) }
+    }
+
+    /// What a dragged item puts on the pasteboard, plus the alternate image format when one is chosen.
+    func dragWriters(for item: ShelfItem) -> [NSPasteboardWriting] {
+        guard case .files = item.content, prefs.alternateFormat != .none else { return item.pasteboardWriters() }
+        return item.fileURLs.map { url -> NSPasteboardWriting in
+            if let rich = AlternateFormatProvider.item(for: url, format: prefs.alternateFormat) { return rich }
+            return url as NSURL
+        }
+    }
+
     func dragOutBegan(_ ids: [UUID]) {
         draggingOut = ids
     }
@@ -404,7 +431,9 @@ final class ShelfController {
         let ids = Set(draggingOut)
         draggingOut = []
         scheduleAutoHide()
-        guard !operation.isEmpty, prefs.removeOnDragOut else { return }
+        // Holding fn while dropping flips "remove after dragging out" for this drag.
+        let remove = prefs.removeOnDragOut != NSEvent.modifierFlags.contains(.function)
+        guard !operation.isEmpty, remove else { return }
         store.remove(ids, includingPinned: false)
     }
 
@@ -607,15 +636,24 @@ final class ShelfController {
     }
 
     func showMainMenu() {
+        panel.makeKey() // "Import from iPhone or iPad" looks for a receiver in the key window
         let menu = NSMenu()
-        menu.addItem(ActionItem(String(localized: "Add from Clipboard"), symbol: "doc.on.clipboard") { [weak self] in
-            self?.addFromClipboard()
-        })
         let restore = ActionItem(String(localized: "Restore Removed Items"), symbol: "arrow.uturn.backward") { [weak self] in
             self?.store.restoreLastRemoved()
         }
         restore.isEnabled = !store.lastRemoved.isEmpty
         menu.addItem(restore)
+        menu.addItem(ActionItem(String(localized: "Add from Clipboard"), symbol: "doc.on.clipboard") { [weak self] in
+            self?.addFromClipboard()
+        })
+        // Continuity Camera: AppKit fills this with nearby iPhones and iPads.
+        let importItem = NSMenuItem(title: String(localized: "Import from iPhone or iPad"), action: nil, keyEquivalent: "")
+        importItem.identifier = NSMenuItem.importFromDeviceIdentifier
+        menu.addItem(importItem)
+        menu.addItem(.separator())
+        menu.addItem(positionMenuItem())
+        menu.addItem(sizeMenuItem())
+        menu.addItem(.separator())
         let fileCount = store.items.filter { if case .files = $0.content { true } else { false } }.count
         let merge = ActionItem(String(localized: "Merge All into Stack"), symbol: "square.stack") { [weak self] in
             guard let self else { return }
@@ -627,14 +665,65 @@ final class ShelfController {
             self?.store.removeAll(includingPinned: false)
         })
         menu.addItem(.separator())
-        menu.addItem(ActionItem(String(localized: "Hide Shelf"), symbol: "sidebar.right") { [weak self] in
+        let hide = ActionItem(String(localized: "Hide Shelf"), symbol: "sidebar.right") { [weak self] in
             guard let self else { return }
             self.hiddenByUser = !self.store.isEmpty
             self.hide()
-        })
+        }
+        if let hotkey = prefs.hotkey { hide.toolTip = hotkey.label }
+        menu.addItem(hide)
+        menu.addItem(.separator())
+        menu.addItem(ActionItem(String(localized: "About Ledge"), symbol: "info.circle") { [weak self] in self?.onAbout?() })
         menu.addItem(ActionItem(String(localized: "Settings…"), symbol: "gearshape") { [weak self] in self?.onOpenSettings?() })
+        menu.addItem(.separator())
         menu.addItem(ActionItem(String(localized: "Quit Ledge"), symbol: "power") { NSApp.terminate(nil) })
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    /// "Window Position ›": edge and place along it, grouped by edge.
+    func positionMenuItem() -> NSMenuItem {
+        let item = NSMenuItem(title: String(localized: "Window Position"), action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "rectangle.lefthalf.inset.filled", accessibilityDescription: nil)
+        let sub = NSMenu()
+        for edge in ShelfEdge.allCases {
+            let header = NSMenuItem.sectionHeader(title: edge == .left ? String(localized: "Left Edge of the Screen")
+                                                                       : String(localized: "Right Edge of the Screen"))
+            sub.addItem(header)
+            for anchor in ShelfAnchor.allCases {
+                let choice = ActionItem(anchor.title) { [weak self] in
+                    self?.prefs.defaults.set(edge.rawValue, forKey: Preferences.Key.edge)
+                    self?.prefs.defaults.set(anchor.rawValue, forKey: Preferences.Key.anchor)
+                }
+                choice.state = prefs.edge == edge && prefs.anchor == anchor ? .on : .off
+                choice.indentationLevel = 1
+                sub.addItem(choice)
+            }
+        }
+        item.submenu = sub
+        return item
+    }
+
+    /// "Window Size ›": tile size, and whether the shelf grows with its items.
+    func sizeMenuItem() -> NSMenuItem {
+        let item = NSMenuItem(title: String(localized: "Window Size"), action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "arrow.up.left.and.arrow.down.right", accessibilityDescription: nil)
+        let sub = NSMenu()
+        for size in ShelfSize.allCases {
+            let choice = ActionItem(size.title) { [weak self] in
+                self?.prefs.defaults.set(size.rawValue, forKey: Preferences.Key.size)
+            }
+            choice.state = prefs.size == size ? .on : .off
+            sub.addItem(choice)
+        }
+        sub.addItem(.separator())
+        let grow = ActionItem(String(localized: "Grow with Items")) { [weak self] in
+            guard let self else { return }
+            self.prefs.defaults.set(!self.prefs.growWithItems, forKey: Preferences.Key.growWithItems)
+        }
+        grow.state = prefs.growWithItems ? .on : .off
+        sub.addItem(grow)
+        item.submenu = sub
+        return item
     }
 }
 
