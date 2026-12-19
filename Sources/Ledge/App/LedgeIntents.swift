@@ -16,6 +16,7 @@ enum IntentBridge {
             if let shelf { return shelf }
             try await Task.sleep(for: .milliseconds(100))
         }
+        if let shelf { return shelf }
         throw LedgeIntentError.notReady
     }
 }
@@ -47,7 +48,6 @@ struct AddFilesIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let shelf = try await IntentBridge.ready()
         var urls: [URL] = []
-        var added = false
         for file in files {
             if let url = file.fileURL, FileManager.default.fileExists(atPath: url.path) {
                 // Shortcuts hands over temporary copies; keep them in the inbox so they outlive the run.
@@ -57,15 +57,14 @@ struct AddFilesIntent: AppIntent {
             } else {
                 let name = file.filename as NSString
                 let type = file.type ?? UTType(filenameExtension: name.pathExtension) ?? .data
-                if shelf.store.add(data: file.data, type: type, suggestedName: name.deletingPathExtension) != nil {
-                    added = true
+                if let saved = shelf.store.save(data: file.data, type: type, suggestedName: name.deletingPathExtension) {
+                    urls.append(saved)
                 }
             }
         }
-        if !urls.isEmpty {
-            added = !shelf.store.add(files: urls, stack: shelf.prefs.stackFiles,
-                                     resolveAliases: shelf.prefs.resolveAliases).isEmpty || added
-        }
+        // All together, so several files become one stack when stacking is on.
+        let added = !urls.isEmpty && !shelf.store.add(files: urls, stack: shelf.prefs.stackFiles,
+                                                      resolveAliases: shelf.prefs.resolveAliases).isEmpty
         guard added else { throw LedgeIntentError.nothingAdded }
         shelf.show()
         return .result()

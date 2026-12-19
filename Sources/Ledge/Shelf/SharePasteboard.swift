@@ -6,7 +6,10 @@ import UniformTypeIdentifiers
 /// Keep the names in sync with Sources/LedgeShare/ShareViewController.swift.
 @MainActor
 enum SharePasteboard {
-    static let name = NSPasteboard.Name("io.github.lucasruon.ledge.share")
+    /// One pasteboard per share, so two quick shares never overwrite each other.
+    static func name(for id: UUID) -> NSPasteboard.Name {
+        NSPasteboard.Name("io.github.lucasruon.ledge.share." + id.uuidString)
+    }
     /// Suggested file name for data items.
     static let nameType = NSPasteboard.PasteboardType("io.github.lucasruon.ledge.name")
 

@@ -5,9 +5,10 @@ import AppKit
 ///     ledge://show            ledge://hide            ledge://toggle
 ///     ledge://add?text=…      ledge://add?url=…       ledge://add?path=/a&path=/b
 ///     ledge://clipboard       ledge://restore         ledge://clear
-///     ledge://share           (items the Share extension left on its pasteboard)
+///     ledge://share?id=UUID   (items the Share extension left on that share's pasteboard)
 enum URLCommand: Equatable {
-    case show, hide, toggle, clipboard, restore, clear, share
+    case show, hide, toggle, clipboard, restore, clear
+    case share(UUID)
     case addText(String), addLink(URL), addFiles([URL])
 
     init?(_ url: URL) {
@@ -22,7 +23,9 @@ enum URLCommand: Equatable {
         case "clipboard": self = .clipboard
         case "restore": self = .restore
         case "clear": self = .clear
-        case "share": self = .share
+        case "share":
+            guard let id = values("id").first.flatMap(UUID.init(uuidString:)) else { return nil }
+            self = .share(id)
         case "add":
             if let link = values("url").first, let parsed = URL(string: link), parsed.scheme?.hasPrefix("http") == true {
                 self = .addLink(parsed)
@@ -50,10 +53,10 @@ enum URLCommand: Equatable {
         case .clipboard: shelf.addFromClipboard()
         case .restore: shelf.store.restoreLastRemoved()
         case .clear: shelf.store.removeAll(includingPinned: false)
-        case .share:
-            let pasteboard = NSPasteboard(name: SharePasteboard.name)
+        case .share(let id):
+            let pasteboard = NSPasteboard(name: SharePasteboard.name(for: id))
             if SharePasteboard.read(pasteboard, into: shelf.store) { shelf.show() }
-            pasteboard.clearContents()
+            pasteboard.releaseGlobally()
         case .addText(let text): shelf.store.add(text: text); shelf.show()
         case .addLink(let url): shelf.store.add(link: url); shelf.show()
         case .addFiles(let urls):

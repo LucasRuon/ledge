@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Links, text and data without a file go through a named pasteboard, then `ledge://share`.
 @objc(LedgeShareViewController)
 final class ShareViewController: NSViewController {
-    static let pasteboardName = NSPasteboard.Name("io.github.lucasruon.ledge.share")
+    static let pasteboardPrefix = "io.github.lucasruon.ledge.share."
     static let nameType = NSPasteboard.PasteboardType("io.github.lucasruon.ledge.name")
 
     private let label = NSTextField(labelWithString: NSLocalizedString("Adding to Ledge…", comment: ""))
@@ -42,6 +42,7 @@ final class ShareViewController: NSViewController {
             item.setString(text, forType: .string)
             items.append(item)
         }
+        var unreadable = 0
         for provider in providers {
             if let url = await Self.url(from: provider) {
                 if url.isFileURL {
@@ -58,6 +59,8 @@ final class ShareViewController: NSViewController {
                 let item = NSPasteboardItem()
                 item.setString(text, forType: .string)
                 items.append(item)
+            } else {
+                unreadable += 1
             }
         }
 
@@ -68,13 +71,26 @@ final class ShareViewController: NSViewController {
         if !files.isEmpty {
             failed = (try? await NSWorkspace.shared.open(files, withApplicationAt: ledge, configuration: configuration)) == nil
         }
-        if !items.isEmpty, let command = URL(string: "ledge://share") {
-            let pasteboard = NSPasteboard(name: Self.pasteboardName)
+        if !items.isEmpty {
+            let id = UUID()
+            let pasteboard = NSPasteboard(name: .init(Self.pasteboardPrefix + id.uuidString))
             pasteboard.clearContents()
-            pasteboard.writeObjects(items)
-            failed = (try? await NSWorkspace.shared.open([command], withApplicationAt: ledge, configuration: configuration)) == nil || failed
+            if pasteboard.writeObjects(items), let command = URL(string: "ledge://share?id=\(id.uuidString)") {
+                failed = (try? await NSWorkspace.shared.open([command], withApplicationAt: ledge, configuration: configuration)) == nil || failed
+            } else {
+                pasteboard.releaseGlobally()
+                failed = true
+            }
         }
-        finish(failed: failed || (files.isEmpty && items.isEmpty))
+        if failed || (files.isEmpty && items.isEmpty) {
+            finish(failed: true)
+        } else if unreadable > 0 {
+            // The rest went through; say that some of it did not.
+            label.stringValue = NSLocalizedString("Some items could not be added.", comment: "")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.finish(failed: false) }
+        } else {
+            finish(failed: false)
+        }
     }
 
     private func finish(failed: Bool) {
@@ -121,12 +137,17 @@ final class ShareViewController: NSViewController {
         // Only concrete formats (PNG, JPEG, PDF, vCard…); "public.image" alone is an archived NSImage.
         let types = provider.registeredTypeIdentifiers.compactMap(UTType.init).filter { $0.preferredFilenameExtension != nil }
         let item = NSPasteboardItem()
-        if let type = types.first(where: { $0.conforms(to: .image) || $0.conforms(to: .pdf) })
-            ?? types.first(where: { $0.conforms(to: .data) && !$0.conforms(to: .text) }) {
+        // Images and PDFs first, then any other data; if one representation fails, try the next.
+        let candidates = types.filter { $0.conforms(to: .image) || $0.conforms(to: .pdf) }
+            + types.filter { $0.conforms(to: .data) && !$0.conforms(to: .text) && !$0.conforms(to: .image) && !$0.conforms(to: .pdf) }
+        var loaded: (Data, UTType)?
+        for type in candidates {
             let data: Data? = await withCheckedContinuation { continuation in
                 _ = provider.loadDataRepresentation(for: type) { data, _ in continuation.resume(returning: data) }
             }
-            guard let data, !data.isEmpty else { return nil }
+            if let data, !data.isEmpty { loaded = (data, type); break }
+        }
+        if let (data, type) = loaded {
             item.setData(data, forType: .init(type.identifier))
         } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
             // An in-memory image: NSImage, archived. Unarchive it and keep it as TIFF (Ledge stores PNG).

@@ -96,7 +96,11 @@ enum SelfTest {
 
         // URL commands
         check(URLCommand(URL(string: "ledge://toggle")!) == .toggle, "ledge://toggle parses")
-        check(URLCommand(URL(string: "ledge://share")!) == .share, "ledge://share parses")
+        let shareID = UUID()
+        check(URLCommand(URL(string: "ledge://share?id=\(shareID.uuidString)")!) == .share(shareID)
+                && URLCommand(URL(string: "ledge://share")!) == nil
+                && URLCommand(URL(string: "ledge://share?id=../x")!) == nil,
+              "ledge://share needs the share's id")
         check(URLCommand(URL(string: "ledge://add?text=Hi%20there")!) == .addText("Hi there"), "ledge://add?text= parses")
         check(URLCommand(URL(string: "ledge://add?url=https://example.com")!) == .addLink(URL(string: "https://example.com")!),
               "ledge://add?url= parses")
