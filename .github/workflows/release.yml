@@ -1,0 +1,150 @@
+name: Release
+
+# Pull requests: test the app, check translations and version bumps, build a test DMG.
+# main: a version in Resources/Info.plist without a tag builds the DMG with the "Ledge"
+# certificate and publishes the release with its notes from docs/releases/<version>.md.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # Same image as Printou: recent Xcode (Swift 6.4) for macOS 26 and App Intents metadata.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Plan release
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            scripts/release-plan.sh "origin/$BASE_REF"
+          else
+            scripts/release-plan.sh
+          fi
+
+      - name: Select latest Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -n 1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+          swift --version
+
+      - name: Check translations
+        run: |
+          python3 scripts/l10n.py
+          git diff --exit-code -- Resources || { echo "::error::Run scripts/l10n.py and commit the result."; exit 1; }
+
+      - name: Run self-test
+        run: ./scripts/build.sh --test
+
+      - name: Import signing certificate
+        env:
+          LEDGE_SIGN_P12: ${{ secrets.LEDGE_SIGN_P12 }}
+          LEDGE_SIGN_P12_PASSWORD: ${{ secrets.LEDGE_SIGN_P12_PASSWORD }}
+          MODE: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && 'publish' || 'pr' }}
+        run: scripts/ci-signing.sh import "$MODE"
+
+      - name: Build DMG
+        env:
+          PUBLISH: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' }}
+        run: |
+          if [ "$PUBLISH" = true ]; then ./scripts/make-dmg.sh; else ./scripts/make-dmg.sh --test; fi
+
+      - name: Verify build
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          PUBLISH: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' }}
+        run: |
+          app=build/Ledge.app
+          built=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
+          [ "$built" = "$VERSION" ] || { echo "::error::Built version $built differs from $VERSION."; exit 1; }
+          if codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q get-task-allow; then
+            echo "::error::Cannot publish an app with get-task-allow."; exit 1
+          fi
+          codesign --verify --deep --strict "$app"
+          test -s "$app/Contents/Resources/Metadata.appintents/extract.actionsdata"
+          test -x "$app/Contents/PlugIns/LedgeShare.appex/Contents/MacOS/LedgeShare"
+          if [ "$PUBLISH" = true ]; then
+            for bundle in "$app" "$app/Contents/PlugIns/LedgeShare.appex"; do
+              requirement=$(codesign -d -r- "$bundle" 2>&1)
+              echo "$requirement"
+              grep -q 'certificate leaf = H"' <<<"$requirement" || { echo "::error::$bundle is not signed with the Ledge certificate."; exit 1; }
+              codesign -dvv "$bundle" 2>&1 | grep -qx 'Authority=Ledge' || { echo "::error::$bundle authority is not Ledge."; exit 1; }
+            done
+          fi
+          (cd build && shasum -a 256 -c "Ledge-$VERSION.dmg.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: |
+            build/Ledge-${{ steps.plan.outputs.version }}.dmg
+            build/Ledge-${{ steps.plan.outputs.version }}.dmg.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Delete temporary signing keychain
+        if: always()
+        run: scripts/ci-signing.sh cleanup
+
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmg
+          path: dist
+
+      - name: Publish release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Leaving it unchanged."
+            exit 1
+          fi
+          dmg="dist/Ledge-$VERSION.dmg"
+          (cd dist && sha256sum -c "Ledge-$VERSION.dmg.sha256")
+          sha=$(awk '{print $1; exit}' "$dmg.sha256")
+          python3 scripts/release-notes.py "$VERSION" "$sha" > notes.md
+          cat notes.md
+          gh release create "$TAG" "$dmg" "$dmg.sha256" --target "$GITHUB_SHA" \
+            --title "Ledge $VERSION" --notes-file notes.md --latest
+
+      - name: Verify published release
+        run: |
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG" ]
+          mkdir check
+          gh release download "$TAG" --dir check
+          (cd check && sha256sum -c "Ledge-$VERSION.dmg.sha256")

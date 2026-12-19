@@ -111,6 +111,19 @@ Ledge also answers `ledge://` links, for scripts and launchers:
 
 From the terminal: `open -a Ledge file.pdf` or `open "ledge://add?text=Hi"`.
 
+## Releasing
+
+Bump `CFBundleShortVersionString` (and `CFBundleVersion`) in `Resources/Info.plist` and add
+`docs/releases/<version>.md` in the same pull request. The pull request check builds a test DMG;
+once merged, GitHub Actions builds the DMG signed with the "Ledge" certificate and publishes the
+release. The certificate comes from two repository secrets, set once from the files made by
+`scripts/make-signing-cert.sh`:
+
+```sh
+base64 -i ~/Documents/Ledge-assinatura/ledge-assinatura.p12 | gh secret set LEDGE_SIGN_P12
+gh secret set LEDGE_SIGN_P12_PASSWORD < ~/Documents/Ledge-assinatura/ledge-assinatura-senha.txt
+```
+
 ## How it works
 
 - A global mouse monitor (no Accessibility permission needed) notices the button going
