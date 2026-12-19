@@ -86,6 +86,9 @@ new_keychain "$empty_kc"
 LEDGE_KEYCHAIN="$empty_kc" scripts/make-signing-cert.sh "$here/build/signing-in-repo" > /dev/null 2>&1
 inrepo_rc=$?
 run_id=$(basename "$root") # unique per run: cleanup only removes folders these tests created
+# Folders under build/ that already existed before this run are never removed.
+preexisting=" $(ls -d "$here"/build/signing-*-"$run_id" 2>/dev/null | tr '\n' ' ') "
+remove_own() { case "$preexisting" in *" $1 "*) ;; *) rm -rf "$1" ;; esac; }
 lower_here="$(printf '%s' "$here" | tr '[:upper:]' '[:lower:]')"
 case_dir="$lower_here/build/signing-case-$run_id"
 case_rc=skip
@@ -125,7 +128,7 @@ other_case_refused() {
     [ "$case_rc" != 0 ] && [ ! -e "$here/build/signing-case-$run_id" ] && [ -z "$(ledge_sha1s "$empty_kc")" ]
 }
 check "reject the repository path in different capitalization" other_case_refused
-rm -rf "$here/build/signing-case-$run_id"
+remove_own "$here/build/signing-case-$run_id"
 
 existing_not_recreated() {
     local rc=0
@@ -185,7 +188,7 @@ dotdot_refused() {
     [ -z "$(ls -A "$target")" ]
 }
 check "reject a path that reaches the repository through .." dotdot_refused
-rm -rf "$here/build/signing-dotdot-$run_id"
+remove_own "$here/build/signing-dotdot-$run_id"
 
 symlink_into_repo_refused() {
     local target="$here/build/signing-link-$run_id"
@@ -196,7 +199,7 @@ symlink_into_repo_refused() {
     [ -z "$(ls -A "$target")" ]
 }
 check "reject a path that reaches the repository through a symlink" symlink_into_repo_refused
-rm -rf "$here/build/signing-link-$run_id"
+remove_own "$here/build/signing-link-$run_id"
 if [ "$made_build" = 1 ]; then rmdir "$here/build" 2>/dev/null || true; fi
 
 import_failure_keeps_key() {
@@ -342,7 +345,9 @@ check "LEDGE_SIGN_IDENTITY picks one of several Ledge certificates for a release
 # None of this run's temporary keychains stays in the search list (other changes meanwhile are not ours to judge).
 finish_keychains() {
     restore_keychains
-    ! security list-keychains -d user | grep -qF -e "$root/" -e "$(cd "$root" && pwd -P)/"
+    local now
+    now=$(security list-keychains -d user) || return 1 # a failed query is not a pass
+    ! grep -qF -e "$root/" -e "$(cd "$root" && pwd -P)/" <<<"$now"
 }
 check "signing tests leave the user's keychain search list as it was" finish_keychains
 
