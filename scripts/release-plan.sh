@@ -15,7 +15,16 @@ VERSION="$(plist_version Resources/Info.plist)"
 TAG="v$VERSION"
 [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "::error::Version \"$VERSION\" is not dotted numbers." >&2; exit 1; }
 
-tag_exists() { git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; }
+# Exits the script if origin can't be asked: "unknown" must never read as "no tag yet".
+tag_exists() {
+  git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && return 0
+  local remote
+  remote="$(git ls-remote --tags origin "refs/tags/$TAG")" || { echo "::error::Could not list tags on origin." >&2; exit 1; }
+  [ -n "$remote" ]
+}
+# Highest released version among v* tags (local tags come from the full fetch).
+latest_tag_version() { git tag -l 'v[0-9]*' | sed 's/^v//' | grep -E '^[0-9]+(\.[0-9]+)*$' | sort -V | tail -n 1; }
+higher_than() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | tail -n 1)" = "$1" ] && [ "$1" != "$2" ]; }
 need_notes() {
   [ -s "docs/releases/$VERSION.md" ] || { echo "::error::Version $VERSION needs release notes in docs/releases/$VERSION.md." >&2; exit 1; }
   python3 scripts/release-notes.py "$VERSION" 0000 >/dev/null
@@ -32,8 +41,17 @@ if [ -n "$BASE" ]; then
     echo "This pull request releases $VERSION once merged."
   fi
 elif ! tag_exists; then
-  need_notes
-  PUBLISH=true
+  # Only main publishes (a manual run on another branch only builds).
+  if [ -n "${GITHUB_REF:-}" ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+    echo "Not on main ($GITHUB_REF): building without publishing."
+  else
+    latest="$(latest_tag_version)"
+    if [ -n "$latest" ] && ! higher_than "$VERSION" "$latest"; then
+      echo "::error::Version $VERSION is not higher than the latest release $latest." >&2; exit 1
+    fi
+    need_notes
+    PUBLISH=true
+  fi
 fi
 
 for line in "version=$VERSION" "tag=$TAG" "publish=$PUBLISH"; do

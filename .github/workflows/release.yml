@@ -61,8 +61,9 @@ jobs:
 
       - name: Import signing certificate
         env:
-          LEDGE_SIGN_P12: ${{ secrets.LEDGE_SIGN_P12 }}
-          LEDGE_SIGN_P12_PASSWORD: ${{ secrets.LEDGE_SIGN_P12_PASSWORD }}
+          # The certificate only reaches release builds of main; pull request code never sees it.
+          LEDGE_SIGN_P12: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.LEDGE_SIGN_P12 || '' }}
+          LEDGE_SIGN_P12_PASSWORD: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.LEDGE_SIGN_P12_PASSWORD || '' }}
           MODE: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && 'publish' || 'pr' }}
         run: scripts/ci-signing.sh import "$MODE"
 
@@ -111,7 +112,7 @@ jobs:
 
   publish:
     needs: build
-    if: needs.build.outputs.publish == 'true' && github.event_name != 'pull_request'
+    if: needs.build.outputs.publish == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
