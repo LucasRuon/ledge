@@ -10,13 +10,15 @@ here=$PWD
 root=$(mktemp -d)
 keychains_before=$(security list-keychains -d user)
 
+# Take only this run's temporary keychains out of the search list; anything else (even added meanwhile) stays.
 restore_keychains() {
-    [ "$(security list-keychains -d user)" = "$keychains_before" ] && return 0
-    local list=() k
+    local list=() k changed=0
     while IFS= read -r k; do
         k=${k#"${k%%[![:space:]]*}"}; k=${k#\"}; k=${k%\"}
-        [ -n "$k" ] && list+=("$k")
-    done <<<"$keychains_before"
+        [ -n "$k" ] || continue
+        case "$k" in "$root"/* | "$(cd "$root" && pwd -P)"/*) changed=1 ;; *) list+=("$k") ;; esac
+    done < <(security list-keychains -d user)
+    [ "$changed" = 1 ] || return 0
     security list-keychains -d user -s ${list[@]+"${list[@]}"}
 }
 finish() {
@@ -331,7 +333,7 @@ release_chosen() {
 }
 check "LEDGE_SIGN_IDENTITY picks one of several Ledge certificates for a release" release_chosen
 
-finish_keychains() { [ "$(security list-keychains -d user)" = "$keychains_before" ]; }
+finish_keychains() { restore_keychains; [ "$(security list-keychains -d user)" = "$keychains_before" ]; }
 check "signing tests leave the user's keychain search list as it was" finish_keychains
 
 echo
