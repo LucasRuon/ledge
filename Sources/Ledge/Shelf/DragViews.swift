@@ -35,7 +35,8 @@ final class TileMouseView: NSView, NSDraggingSource {
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         let hovered = MainActor.assumeIsolated { controller?.isHovered(itemID) ?? false }
-        if hovered, local.x > bounds.width - 26, isFlipped ? local.y < 68 : local.y > bounds.height - 68 { return nil }
+        // HoverControls: three 18 pt buttons, 3 pt apart, 2 pt padding → 22 × 64 pt at the top trailing corner.
+        if hovered, local.x > bounds.width - 22, isFlipped ? local.y < 64 : local.y > bounds.height - 64 { return nil }
         return super.hitTest(point)
     }
 

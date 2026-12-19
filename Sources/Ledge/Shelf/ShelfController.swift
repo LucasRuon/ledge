@@ -94,7 +94,8 @@ final class ShelfController {
 
     /// Touching the screen edge where the shelf lives brings it back when it holds something.
     private func updateEdgeMonitor() {
-        let wanted = prefs.autoHide && prefs.edgeReveal
+        // "Only with the keyboard shortcut" means nothing else brings the shelf up.
+        let wanted = prefs.autoHide && prefs.edgeReveal && prefs.appear != .shortcutOnly
         if wanted, edgeMonitor == nil {
             edgeMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] _ in
                 MainActor.assumeIsolated { self?.checkEdge() }
@@ -255,6 +256,7 @@ final class ShelfController {
         if prefs.appear == .shortcutOnly { watcher.stop() } else { watcher.start() }
         updateEdgeMonitor()
         if !prefs.autoHide, !store.isEmpty, !panel.isVisible, !hiddenByUser { show() }
+        if prefs.autoHide, panel.isVisible { scheduleAutoHide() }
         if panel.isVisible { panel.setFrame(frame(near: nil), display: true, animate: true) }
     }
 
