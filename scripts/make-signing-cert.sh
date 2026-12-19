@@ -4,8 +4,9 @@
 #   LEDGE_KEYCHAIN=<file>                  defaults to the login keychain
 #
 # Generate a 2048-bit RSA key and a 20-year code signing certificate with CN=Ledge.
-# Import both into the keychain, grant /usr/bin/codesign access, then write
-# ledge-assinatura.p12 and ledge-assinatura-senha.txt with mode 600.
+# Write ledge-assinatura.p12 and ledge-assinatura-senha.txt with mode 600 first,
+# then import the saved .p12 into the keychain and grant /usr/bin/codesign access.
+# Never overwrite either file, and never write them inside the repository.
 # Print the SHA-1 and commands to set the GitHub secrets LEDGE_SIGN_P12 (base64)
 # and LEDGE_SIGN_P12_PASSWORD.
 #
@@ -117,8 +118,15 @@ for f in "$P12" "$PASSFILE"; do
     # -L also catches dangling symlinks, which could point the copy somewhere else.
     if [ -e "$f" ] || [ -L "$f" ]; then die "$f already exists. Move it or choose another folder."; fi
 done
-cp "$WORK/ledge-assinatura.p12" "$P12" && cp "$WORK/senha" "$PASSFILE" && chmod 600 "$P12" "$PASSFILE" \
-    || die "Could not save the key in $OUT_ABS."
+# Each file is created exclusively (mode 600) before the copy, so a cleanup only ever removes this run's files,
+# even if another run uses the same folder at the same time.
+created=()
+reserve() { ( umask 077; set -C; : > "$1" ) 2>/dev/null && created+=("$1"); }
+if ! { reserve "$P12" && cp "$WORK/ledge-assinatura.p12" "$P12" \
+       && reserve "$PASSFILE" && cp "$WORK/senha" "$PASSFILE" && chmod 600 "$P12" "$PASSFILE"; }; then
+    rm -f ${created[@]+"${created[@]}"} # nothing was imported yet
+    die "Could not save the key in $OUT_REAL. Removed the partial files and imported nothing; free some space or choose another folder."
+fi
 
 security import "$P12" -k "$KEYCHAIN" -f pkcs12 -P "$(cat "$PASSFILE")" \
     -T /usr/bin/codesign >/dev/null || die "Could not import the certificate into $KEYCHAIN. The key is saved in $P12."
