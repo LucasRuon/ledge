@@ -222,6 +222,24 @@ failed_copy_cleans_up() {
 }
 check "remove partial files when saving the key fails, so the folder can be reused" failed_copy_cleans_up
 
+# Another run saved its password in the same folder meanwhile: a failure here must not delete it.
+fakebin_race="$root/fakebin-race"
+mkdir -p "$fakebin_race"
+cat > "$fakebin_race/cp" <<'SH'
+#!/bin/bash
+case "${@: -1}" in *.p12) echo theirs > "$(dirname "${@: -1}")/ledge-assinatura-senha.txt"; echo "cp: No space left on device" >&2; exit 1 ;; esac
+exec /bin/cp "$@"
+SH
+chmod +x "$fakebin_race/cp"
+cleanup_spares_other_run() {
+    local dir="$root_phys/race" kc2="$root/race.keychain-db" rc=0
+    new_keychain "$kc2"
+    PATH="$fakebin_race:$PATH" LEDGE_KEYCHAIN="$kc2" scripts/make-signing-cert.sh "$dir" > "$root/race.log" 2>&1 || rc=$?
+    [ "$rc" = 2 ] || return 1
+    [ "$(cat "$dir/ledge-assinatura-senha.txt")" = theirs ] && [ ! -e "$dir/ledge-assinatura.p12" ]
+}
+check "a failed save never removes a file another run created" cleanup_spares_other_run
+
 # --- build.sh identity selection (stubbed security) ---------------------------------------------
 fakebin="$root/fakebin"
 mkdir -p "$fakebin"

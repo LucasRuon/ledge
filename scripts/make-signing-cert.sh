@@ -118,9 +118,13 @@ for f in "$P12" "$PASSFILE"; do
     # -L also catches dangling symlinks, which could point the copy somewhere else.
     if [ -e "$f" ] || [ -L "$f" ]; then die "$f already exists. Move it or choose another folder."; fi
 done
-if ! { cp "$WORK/ledge-assinatura.p12" "$P12" && cp "$WORK/senha" "$PASSFILE" && chmod 600 "$P12" "$PASSFILE"; }; then
-    # Neither path existed before (checked above), so these are this run's partial copies. Nothing was imported yet.
-    rm -f "$P12" "$PASSFILE"
+# Each file is created exclusively (mode 600) before the copy, so a cleanup only ever removes this run's files,
+# even if another run uses the same folder at the same time.
+created=()
+reserve() { ( umask 077; set -C; : > "$1" ) 2>/dev/null && created+=("$1"); }
+if ! { reserve "$P12" && cp "$WORK/ledge-assinatura.p12" "$P12" \
+       && reserve "$PASSFILE" && cp "$WORK/senha" "$PASSFILE" && chmod 600 "$P12" "$PASSFILE"; }; then
+    rm -f ${created[@]+"${created[@]}"} # nothing was imported yet
     die "Could not save the key in $OUT_REAL. Removed the partial files and imported nothing; free some space or choose another folder."
 fi
 
