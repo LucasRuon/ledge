@@ -86,11 +86,11 @@ login_rc=$?
 empty_kc="$root/empty.keychain-db"
 new_keychain "$empty_kc"
 run_id=$(basename "$root") # unique per run: cleanup only removes folders these tests created
-LEDGE_KEYCHAIN="$empty_kc" scripts/make-signing-cert.sh "$here/build/signing-in-repo-$run_id" > /dev/null 2>&1
-inrepo_rc=$?
-# Folders under build/ that already existed before this run are never removed.
+# Folders under build/ that already existed before this run are never removed (listed before any test runs).
 preexisting=" $(ls -d "$here"/build/signing-*-"$run_id" 2>/dev/null | tr '\n' ' ') "
 remove_own() { case "$preexisting" in *" $1 "*) ;; *) rm -rf "$1" ;; esac; }
+LEDGE_KEYCHAIN="$empty_kc" scripts/make-signing-cert.sh "$here/build/signing-in-repo-$run_id" > /dev/null 2>&1
+inrepo_rc=$?
 lower_here="$(printf '%s' "$here" | tr '[:upper:]' '[:lower:]')"
 case_dir="$lower_here/build/signing-case-$run_id"
 case_rc=skip
