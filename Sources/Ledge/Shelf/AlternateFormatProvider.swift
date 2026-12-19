@@ -31,8 +31,16 @@ final class AlternateFormatProvider: NSObject, NSPasteboardItemDataProvider {
     }
 
     func convertedData() -> Data? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        // Full size, with the EXIF orientation applied so photos are not rotated in the copy.
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let side = max(props?[kCGImagePropertyPixelWidth] as? Int ?? 0, props?[kCGImagePropertyPixelHeight] as? Int ?? 0)
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(side, 1),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         let rep = NSBitmapImageRep(cgImage: image)
         return format == .jpeg ? rep.representation(using: .jpeg, properties: [.compressionFactor: 0.9])
                                : rep.representation(using: .png, properties: [:])

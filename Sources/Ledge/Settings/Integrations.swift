@@ -10,19 +10,47 @@ enum Integrations {
 
     static var pdfServiceLink: URL { pdfServicesFolder.appendingPathComponent("Ledge") }
 
-    static var isPDFServiceInstalled: Bool {
-        (try? FileManager.default.destinationOfSymbolicLink(atPath: pdfServiceLink.path)) != nil
+    enum PDFServiceState: Equatable { case notInstalled, installed, outdated, conflict }
+
+    /// Installed only when the link points at this copy of the app; anything else named "Ledge" is not ours.
+    static var pdfServiceState: PDFServiceState {
+        let fm = FileManager.default
+        if let target = try? fm.destinationOfSymbolicLink(atPath: pdfServiceLink.path) {
+            let resolved = URL(fileURLWithPath: target, relativeTo: pdfServicesFolder).standardizedFileURL
+            if resolved.resolvingSymlinksInPath() == Bundle.main.bundleURL.resolvingSymlinksInPath() { return .installed }
+            // A link to another Ledge.app (an older copy) is ours to update; any other link is not.
+            return resolved.lastPathComponent == "Ledge.app" ? .outdated : .conflict
+        }
+        return fm.fileExists(atPath: pdfServiceLink.path) ? .conflict : .notInstalled
+    }
+
+    static var isPDFServiceInstalled: Bool { pdfServiceState == .installed }
+
+    struct ConflictError: LocalizedError {
+        var errorDescription: String? {
+            String(localized: "Something else named “Ledge” is already in your PDF Services folder. Ledge left it untouched.")
+        }
     }
 
     /// Adds "Ledge" to the PDF menu of print dialogs; the printed PDF lands on the shelf.
     static func installPDFService() throws {
+        switch pdfServiceState {
+        case .installed: return
+        case .conflict: throw ConflictError()
+        case .outdated: try FileManager.default.removeItem(at: pdfServiceLink)
+        case .notInstalled: break
+        }
         try FileManager.default.createDirectory(at: pdfServicesFolder, withIntermediateDirectories: true)
-        if isPDFServiceInstalled { try FileManager.default.removeItem(at: pdfServiceLink) }
         try FileManager.default.createSymbolicLink(at: pdfServiceLink, withDestinationURL: Bundle.main.bundleURL)
     }
 
+    /// Removes only Ledge's own link.
     static func removePDFService() throws {
-        if isPDFServiceInstalled { try FileManager.default.removeItem(at: pdfServiceLink) }
+        switch pdfServiceState {
+        case .installed, .outdated: try FileManager.default.removeItem(at: pdfServiceLink)
+        case .conflict: throw ConflictError()
+        case .notInstalled: break
+        }
     }
 
     /// Where the user turns "Add to Ledge" on or off and gives it a shortcut.

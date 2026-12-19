@@ -16,8 +16,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         guard let id = Bundle.main.bundleIdentifier else { return }
+        let me = NSRunningApplication.current
+        // The copy launched first stays; same instant → lower process id. Every copy agrees on the winner.
+        func launchedBefore(_ a: NSRunningApplication, _ b: NSRunningApplication) -> Bool {
+            let da = a.launchDate ?? .distantPast, db = b.launchDate ?? .distantPast
+            return da != db ? da < db : a.processIdentifier < b.processIdentifier
+        }
         runningCopy = NSRunningApplication.runningApplications(withBundleIdentifier: id)
-            .first { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !$0.isTerminated }
+            .filter { $0.processIdentifier != me.processIdentifier && !$0.isTerminated && launchedBefore($0, me) }
+            .min(by: launchedBefore)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

@@ -158,6 +158,18 @@ enum SelfTest {
         check(AlternateFormatProvider.item(for: png, format: .png) == nil, "no alternative when the file already has that format")
         check(AlternateFormatProvider.item(for: files[1], format: .png) == nil, "non-images get no alternative")
 
+        // EXIF orientation is applied when converting (a 4×2 photo marked "rotated 90°" becomes 2×4)
+        let rotated = temp.appendingPathComponent("rotated.jpg")
+        if let dest = CGImageDestinationCreateWithURL(rotated as CFURL, "public.jpeg" as CFString, 1, nil),
+           let cg = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                     hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+                                     bitsPerPixel: 0)?.cgImage {
+            CGImageDestinationAddImage(dest, cg, [kCGImagePropertyOrientation: 6] as CFDictionary)
+            CGImageDestinationFinalize(dest)
+        }
+        let converted = AlternateFormatProvider(url: rotated, format: .png).convertedData().flatMap(NSBitmapImageRep.init(data:))
+        check(converted?.pixelsWide == 2 && converted?.pixelsHigh == 4, "converted photos keep their EXIF orientation")
+
         // Temporary files are kept
         let tempStore = ShelfStore(directory: temp.appendingPathComponent("tmpstore"))
         let tmpFile = FileManager.default.temporaryDirectory.appendingPathComponent("ledge-print-\(UUID().uuidString).pdf")

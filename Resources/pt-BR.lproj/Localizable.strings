@@ -115,6 +115,7 @@
 "Show Shelf" = "Mostrar prateleira";
 "Show the shelf" = "Mostrar a prateleira";
 "Size" = "Tamanho";
+"Something else named “Ledge” is already in your PDF Services folder. Ledge left it untouched." = "Já existe outro item chamado “Ledge” na sua pasta PDF Services. O Ledge não mexeu nele.";
 "Split Stack" = "Separar pilha";
 "Start dragging anything" = "Comece a arrastar qualquer coisa";
 "The shelf does not appear for drags that start in these apps." = "A prateleira não aparece para arrastes que começam nestes apps.";
