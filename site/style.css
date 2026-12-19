@@ -37,6 +37,9 @@ body { margin: 0; min-height: 100vh; overflow-x: clip; line-height: 1.55; -webki
 a { color: var(--accent); text-underline-offset: 0.2em; }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 .wrap { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
+/* Jumping to #how, #features, #install or #screenshots stops below the sticky header. */
+[id] { scroll-margin-top: 96px; }
+#screenshots { scroll-margin-top: 136px; } /* the shelf rises above the window it sits next to */
 p { margin: 0; }
 
 /* Header: the one glass surface, because content scrolls under it */
