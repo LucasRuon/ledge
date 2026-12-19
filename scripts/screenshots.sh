@@ -18,6 +18,8 @@ OUT=site/images
 # One run at a time: a second run would back up the first run's sample shelf as if it were yours.
 LOCK=/tmp/ledge-screenshots.lock
 mkdir "$LOCK" 2>/dev/null || { echo "Another screenshot run is in progress (or remove $LOCK)." >&2; exit 1; }
+WORK=""
+trap 'rmdir "$LOCK"' EXIT # the lock never outlives this run, even if the next line fails
 WORK="$(mktemp -d /tmp/ledge-screenshots.XXXXXX)" # plain characters: its paths go into ledge:// links
 
 # Everything that can fail on its own happens before Ledge or its data are touched.
