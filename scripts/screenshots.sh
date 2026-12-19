@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Take the website screenshots with the installed Ledge: the shelf with sample items (light and dark)
+# and Settings (English and Portuguese, light and dark), saved in site/images/.
+#
+#   ./scripts/screenshots.sh
+#
+# Run it from your own terminal: macOS asks once for Screen Recording permission for that terminal.
+# Your shelf and Ledge's appearance and size settings are saved first and put back at the end.
+# The shelf appears on the screen with the pointer; keep the pointer on a Retina display for sharp images.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+APP="${LEDGE_APP:-/Applications/Ledge.app}"
+DOMAIN=io.github.lucasruon.ledge
+SHELF="$HOME/Library/Application Support/Ledge/shelf.json"
+OUT=site/images
+WORK="$(mktemp -d)"
+[ -d "$APP" ] || { echo "Ledge is not at $APP (set LEDGE_APP)." >&2; exit 1; }
+
+# Save what this script changes.
+cp "$SHELF" "$WORK/shelf.json" 2>/dev/null || echo '[]' > "$WORK/shelf.json"
+saved_appearance="$(defaults read "$DOMAIN" appearance 2>/dev/null || true)"
+saved_size="$(defaults read "$DOMAIN" shelfSize 2>/dev/null || true)"
+restore() {
+  pkill -x Ledge 2>/dev/null || true
+  sleep 1
+  cp "$WORK/shelf.json" "$SHELF"
+  if [ -n "$saved_appearance" ]; then defaults write "$DOMAIN" appearance "$saved_appearance"; else defaults delete "$DOMAIN" appearance 2>/dev/null || true; fi
+  if [ -n "$saved_size" ]; then defaults write "$DOMAIN" shelfSize "$saved_size"; else defaults delete "$DOMAIN" shelfSize 2>/dev/null || true; fi
+  open "$APP"
+  rm -rf "$WORK"
+  echo "Your shelf and settings are back."
+}
+trap restore EXIT
+
+swiftc -O scripts/screenshots/backdrop.swift -o "$WORK/backdrop"
+swiftc -O scripts/screenshots/samples.swift -o "$WORK/samples"
+mkdir -p "$WORK/samples-out" "$OUT"
+"$WORK/samples" "$WORK/samples-out"
+S="$WORK/samples-out"
+
+# x y w h of Ledge's first window narrower (shelf) or wider (Settings) than 400 points.
+ledge_window() {
+  KIND="$1" swift -e 'import CoreGraphics
+import Foundation
+let wide = ProcessInfo.processInfo.environment["KIND"] == "wide"
+let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as! [[String: Any]]
+for w in list where (w["kCGWindowOwnerName"] as? String) == "Ledge" {
+    let b = w["kCGWindowBounds"] as! [String: Double]
+    if (b["Width"]! > 400) == wide { print(w["kCGWindowNumber"]!, Int(b["X"]!), Int(b["Y"]!), Int(b["Width"]!), Int(b["Height"]!)); break }
+}' 2>/dev/null
+}
+
+launch() { # appearance language
+  pkill -x Ledge 2>/dev/null || true
+  sleep 1
+  defaults write "$DOMAIN" appearance "$1"
+  open "$APP" --args -AppleLanguages "($2)"
+  sleep 3
+}
+
+shelf() { # appearance dark(1/0) output
+  echo '[]' > "$SHELF"
+  defaults write "$DOMAIN" shelfSize large
+  launch "$1" en
+  open "ledge://add?path=$S/Beach.png"; sleep 0.4
+  open "ledge://add?url=https://github.com/LucasRuon/ledge"; sleep 0.4
+  open "ledge://add?text=Meeting%20at%203%20pm%20%E2%80%94%20bring%20the%20signed%20contract"; sleep 0.4
+  open "ledge://add?path=$S/Proposal.pdf"; sleep 0.4
+  open "ledge://add?path=$S/Sunset.png&path=$S/Forest.png&path=$S/Mountains.png"; sleep 0.4
+  open "ledge://show"; sleep 3
+  read -r _ x y w h < <(ledge_window narrow)
+  local pad=36
+  "$WORK/backdrop" $((x - pad)) $((y - pad)) $((w + 2 * pad)) $((h + 2 * pad)) 6 "$2" &
+  sleep 2
+  screencapture -x -R"$((x - pad)),$((y - pad)),$((w + 2 * pad)),$((h + 2 * pad))" "$3"
+  wait
+  echo "Saved $3"
+}
+
+settings() { # appearance language output
+  launch "$1" "$2"
+  open "$APP" # opening it again shows Settings
+  sleep 2
+  read -r id _ < <(ledge_window wide)
+  screencapture -x -o -l "$id" "$3"
+  echo "Saved $3"
+}
+
+shelf dark 1 "$OUT/shelf-dark.png"
+shelf light 0 "$OUT/shelf-light.png"
+settings dark en "$OUT/settings-en-dark.png"
+settings light en "$OUT/settings-en-light.png"
+settings dark pt-BR "$OUT/settings-pt-dark.png"
+settings light pt-BR "$OUT/settings-pt-light.png"

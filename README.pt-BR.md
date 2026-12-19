@@ -89,6 +89,7 @@ git clone https://github.com/LucasRuon/ledge
 cd ledge
 ./scripts/build.sh --install   # gera build/Ledge.app e copia para /Applications
 ./scripts/build.sh --test      # roda o autoteste embutido
+./scripts/screenshots.sh       # refaz as capturas do site (pede Gravação de Tela uma vez)
 ```
 
 ## Automação
