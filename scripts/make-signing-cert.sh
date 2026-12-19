@@ -113,7 +113,10 @@ case "$(lowercase "$OUT_REAL")/" in
 esac
 P12="$OUT_REAL/ledge-assinatura.p12"
 PASSFILE="$OUT_REAL/ledge-assinatura-senha.txt"
-[ ! -e "$P12" ] && [ ! -e "$PASSFILE" ] || die "A saved key already exists in $OUT_REAL. Move it or choose another folder."
+for f in "$P12" "$PASSFILE"; do
+    # -L also catches dangling symlinks, which could point the copy somewhere else.
+    if [ -e "$f" ] || [ -L "$f" ]; then die "$f already exists. Move it or choose another folder."; fi
+done
 cp "$WORK/ledge-assinatura.p12" "$P12" && cp "$WORK/senha" "$PASSFILE" && chmod 600 "$P12" "$PASSFILE" \
     || die "Could not save the key in $OUT_ABS."
 

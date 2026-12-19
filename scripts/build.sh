@@ -30,7 +30,7 @@ choose_identity() {
       exit 1
     fi
     if [ -n "${LEDGE_SIGN_IDENTITY:-}" ]; then
-      if printf '%s\n' "$ids" | grep -qix "$LEDGE_SIGN_IDENTITY"; then
+      if printf '%s\n' "$ids" | grep -Fqix -- "$LEDGE_SIGN_IDENTITY"; then
         echo "$LEDGE_SIGN_IDENTITY" | tr 'a-f' 'A-F'; return
       fi
       echo "ERROR: LEDGE_SIGN_IDENTITY ($LEDGE_SIGN_IDENTITY) is not a \"Ledge\" certificate ($(echo $ids))." >&2
