@@ -50,12 +50,15 @@ if [ -e "$SHELF" ]; then
 fi
 saved_appearance="$(defaults read "$DOMAIN" appearance 2>/dev/null || true)"
 saved_size="$(defaults read "$DOMAIN" shelfSize 2>/dev/null || true)"
+# Ledge's own language choice (Settings › Language), stored as a one-item AppleLanguages array.
+saved_language="$(defaults read "$DOMAIN" AppleLanguages 2>/dev/null | sed -n 2p | tr -d ' ",' || true)"
 restore() {
   pkill -x Ledge 2>/dev/null || true
   sleep 1
   if [ "$had_shelf" = true ]; then cp "$WORK/shelf.json" "$SHELF"; else rm -f "$SHELF"; fi
   if [ -n "$saved_appearance" ]; then defaults write "$DOMAIN" appearance "$saved_appearance"; else defaults delete "$DOMAIN" appearance 2>/dev/null || true; fi
   if [ -n "$saved_size" ]; then defaults write "$DOMAIN" shelfSize "$saved_size"; else defaults delete "$DOMAIN" shelfSize 2>/dev/null || true; fi
+  if [ -n "$saved_language" ]; then defaults write "$DOMAIN" AppleLanguages -array "$saved_language"; else defaults delete "$DOMAIN" AppleLanguages 2>/dev/null || true; fi
   reopen
   rm -rf "$WORK"
   echo "Your shelf and settings are back."
@@ -79,7 +82,9 @@ launch() { # appearance language
   pkill -x Ledge 2>/dev/null || true
   sleep 1
   defaults write "$DOMAIN" appearance "$1"
-  open "$APP" --args -AppleLanguages "($2)"
+  # Set the language the way Settings does, so Settings shows it as chosen (no "restart" notice).
+  defaults write "$DOMAIN" AppleLanguages -array "$2"
+  open "$APP"
   sleep 3
 }
 
