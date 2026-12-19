@@ -14,11 +14,14 @@ APP="${LEDGE_APP:-/Applications/Ledge.app}"
 DOMAIN=io.github.lucasruon.ledge
 SHELF="$HOME/Library/Application Support/Ledge/shelf.json"
 OUT=site/images
-WORK="$(mktemp -d /tmp/ledge-screenshots.XXXXXX)" # plain characters: its paths go into ledge:// links
 [ -d "$APP" ] || { echo "Ledge is not at $APP (set LEDGE_APP)." >&2; exit 1; }
+# One run at a time: a second run would back up the first run's sample shelf as if it were yours.
+LOCK=/tmp/ledge-screenshots.lock
+mkdir "$LOCK" 2>/dev/null || { echo "Another screenshot run is in progress (or remove $LOCK)." >&2; exit 1; }
+WORK="$(mktemp -d /tmp/ledge-screenshots.XXXXXX)" # plain characters: its paths go into ledge:// links
 
 # Everything that can fail on its own happens before Ledge or its data are touched.
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "$WORK"; rmdir "$LOCK"' EXIT
 swiftc -O scripts/screenshots/backdrop.swift -o "$WORK/backdrop"
 swiftc -O scripts/screenshots/samples.swift -o "$WORK/samples"
 mkdir -p "$WORK/samples-out" "$OUT"
@@ -34,7 +37,7 @@ if pid="$(pgrep -x Ledge | head -n 1)" && [ -n "$pid" ]; then
   running_app="${binary%/Contents/MacOS/*}"
 fi
 reopen() { if [ "$was_running" = true ]; then open "$running_app"; fi; }
-trap 'reopen; rm -rf "$WORK"' EXIT
+trap 'reopen; rm -rf "$WORK"; rmdir "$LOCK"' EXIT
 pkill -x Ledge 2>/dev/null || true
 sleep 1
 
@@ -50,17 +53,25 @@ if [ -e "$SHELF" ]; then
 fi
 saved_appearance="$(defaults read "$DOMAIN" appearance 2>/dev/null || true)"
 saved_size="$(defaults read "$DOMAIN" shelfSize 2>/dev/null || true)"
-# Ledge's own language choice (Settings › Language), stored as a one-item AppleLanguages array.
-saved_language="$(defaults read "$DOMAIN" AppleLanguages 2>/dev/null | sed -n 2p | tr -d ' ",' || true)"
+# Ledge's own language list (Settings › Language writes it), one language per line; empty when not set.
+saved_languages=()
+while IFS= read -r line; do
+  [ -n "$line" ] && saved_languages+=("$line")
+done < <(defaults read "$DOMAIN" AppleLanguages 2>/dev/null | sed '1d;$d' | tr -d ' ",' || true)
 restore() {
   pkill -x Ledge 2>/dev/null || true
   sleep 1
   if [ "$had_shelf" = true ]; then cp "$WORK/shelf.json" "$SHELF"; else rm -f "$SHELF"; fi
   if [ -n "$saved_appearance" ]; then defaults write "$DOMAIN" appearance "$saved_appearance"; else defaults delete "$DOMAIN" appearance 2>/dev/null || true; fi
   if [ -n "$saved_size" ]; then defaults write "$DOMAIN" shelfSize "$saved_size"; else defaults delete "$DOMAIN" shelfSize 2>/dev/null || true; fi
-  if [ -n "$saved_language" ]; then defaults write "$DOMAIN" AppleLanguages -array "$saved_language"; else defaults delete "$DOMAIN" AppleLanguages 2>/dev/null || true; fi
+  if [ ${#saved_languages[@]} -gt 0 ]; then
+    defaults write "$DOMAIN" AppleLanguages -array "${saved_languages[@]}"
+  else
+    defaults delete "$DOMAIN" AppleLanguages 2>/dev/null || true
+  fi
   reopen
   rm -rf "$WORK"
+  rmdir "$LOCK"
   echo "Your shelf and settings are back."
 }
 trap restore EXIT
