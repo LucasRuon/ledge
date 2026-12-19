@@ -17,16 +17,24 @@ KEYCHAIN_ARGS=()
 if [ -n "${LEDGE_SIGN_KEYCHAIN:-}" ]; then KEYCHAIN_ARGS=("$LEDGE_SIGN_KEYCHAIN"); fi
 
 choose_identity() {
-  if [ -n "${LEDGE_SIGN_IDENTITY:-}" ]; then echo "$LEDGE_SIGN_IDENTITY"; return; fi
   local id
   # Without -v so the self-signed "Ledge" identity is listed; sign by SHA-1.
   id="$(security find-identity -p codesigning ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} 2>/dev/null |
     awk -F'"' '$2 == "Ledge" && !/EXPIRED|REVOKED/ {split($1, f, " "); print f[2]; exit}')"
-  if [ -n "$id" ]; then echo "$id"; return; fi
   if [ "$MODE" = "--release" ]; then
-    echo "ERROR: releases must be signed with the \"Ledge\" certificate. Run scripts/make-signing-cert.sh." >&2
-    exit 1
+    # Releases: only the "Ledge" certificate, even when LEDGE_SIGN_IDENTITY says otherwise.
+    if [ -z "$id" ]; then
+      echo "ERROR: releases must be signed with the \"Ledge\" certificate. Run scripts/make-signing-cert.sh." >&2
+      exit 1
+    fi
+    if [ -n "${LEDGE_SIGN_IDENTITY:-}" ] && [ "$LEDGE_SIGN_IDENTITY" != "$id" ] && [ "$LEDGE_SIGN_IDENTITY" != "Ledge" ]; then
+      echo "ERROR: LEDGE_SIGN_IDENTITY ($LEDGE_SIGN_IDENTITY) is not the \"Ledge\" certificate ($id)." >&2
+      exit 1
+    fi
+    echo "$id"; return
   fi
+  if [ -n "${LEDGE_SIGN_IDENTITY:-}" ]; then echo "$LEDGE_SIGN_IDENTITY"; return; fi
+  if [ -n "$id" ]; then echo "$id"; return; fi
   id="$(security find-identity -v -p codesigning ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} 2>/dev/null |
     awk -F'"' '/Developer ID Application|Apple Development/{print $2; exit}')"
   echo "WARNING: no \"Ledge\" certificate; signing with ${id:-ad hoc}. Run scripts/make-signing-cert.sh." >&2

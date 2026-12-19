@@ -78,6 +78,7 @@ esac
 P12="$OUT_ABS/ledge-assinatura.p12"
 PASSFILE="$OUT_ABS/ledge-assinatura-senha.txt"
 [ ! -e "$P12" ] || die "$P12 already exists. Move your saved key or choose another folder."
+[ ! -e "$PASSFILE" ] || die "$PASSFILE already exists. Move it with its .p12 or choose another folder."
 
 umask 077
 WORK="$(mktemp -d)"
@@ -103,13 +104,13 @@ EOF
 "$OPENSSL" pkcs12 -export -name "$NAME" -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
     -out "$WORK/ledge-assinatura.p12" -passout "file:$WORK/senha" || die "OpenSSL could not generate the .p12."
 
-security import "$WORK/ledge-assinatura.p12" -k "$KEYCHAIN" -f pkcs12 -P "$(cat "$WORK/senha")" \
-    -T /usr/bin/codesign >/dev/null || die "Could not import the certificate into $KEYCHAIN."
+# Save the key first: if anything below fails, the .p12 and its password are already safe.
+mkdir -p "$OUT_ABS" || die "Could not create $OUT_ABS."
+cp "$WORK/ledge-assinatura.p12" "$P12" && cp "$WORK/senha" "$PASSFILE" && chmod 600 "$P12" "$PASSFILE" \
+    || die "Could not save the key in $OUT_ABS."
 
-mkdir -p "$OUT_ABS"
-cp "$WORK/ledge-assinatura.p12" "$P12"
-cp "$WORK/senha" "$PASSFILE"
-chmod 600 "$P12" "$PASSFILE"
+security import "$P12" -k "$KEYCHAIN" -f pkcs12 -P "$(cat "$PASSFILE")" \
+    -T /usr/bin/codesign >/dev/null || die "Could not import the certificate into $KEYCHAIN. The key is saved in $P12."
 
 SHA1="$("$OPENSSL" x509 -in "$WORK/cert.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')"
 security find-identity -p codesigning "$KEYCHAIN" | grep -q "$SHA1" \
