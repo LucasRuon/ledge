@@ -4,6 +4,7 @@
 #   ./scripts/build.sh --install  → also copy to /Applications and open it
 #   ./scripts/build.sh --test     → build, then run the self test inside the bundle
 #   ./scripts/build.sh --release  → require the app's own "Ledge" certificate
+#   ./scripts/build.sh --print-identity [--release] → print the identity that would sign, build nothing
 #
 # Signing identity, in order: LEDGE_SIGN_IDENTITY ("-" for ad hoc), the self-signed
 # "Ledge" certificate from scripts/make-signing-cert.sh, an Apple Development or
@@ -49,6 +50,12 @@ choose_identity() {
   echo "WARNING: no \"Ledge\" certificate; signing with ${id:-ad hoc}. Run scripts/make-signing-cert.sh." >&2
   echo "${id:--}"
 }
+
+if [ "$MODE" = "--print-identity" ]; then
+  MODE="${2:-}"
+  choose_identity
+  exit 0
+fi
 
 # Constant values let appintentsmetadataprocessor describe the Shortcuts actions (Xcode does this itself).
 PROTOCOLS="$PWD/scripts/appintents-protocols.json"

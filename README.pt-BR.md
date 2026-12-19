@@ -89,6 +89,7 @@ git clone https://github.com/LucasRuon/ledge
 cd ledge
 ./scripts/build.sh --install   # gera build/Ledge.app e copia para /Applications
 ./scripts/build.sh --test      # roda o autoteste embutido
+bash Tests/signing-tests.sh    # testa o script do certificado e a escolha da assinatura (keychains temporários)
 ```
 
 ## Automação
