@@ -145,6 +145,10 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             skip "Release $TAG already exists (left unchanged)."
           fi
+          # A tag made meanwhile (without a release) may point elsewhere: never attach this DMG to it.
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+            echo "::error::Tag $TAG appeared during the build. Check it and publish by hand."; exit 1
+          fi
           # Another run may have published a newer version meanwhile: never put an older one on top.
           # Only "no release yet" (404) may read as empty; any other failure stops here.
           if answer=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>err.txt); then
