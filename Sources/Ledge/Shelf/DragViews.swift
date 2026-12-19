@@ -35,9 +35,17 @@ final class TileMouseView: NSView, NSDraggingSource {
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         let hovered = MainActor.assumeIsolated { controller?.isHovered(itemID) ?? false }
-        // HoverControls: three 18 pt buttons, 3 pt apart, 2 pt padding → 22 × 64 pt at the top trailing corner.
-        if hovered, local.x > bounds.width - 22, isFlipped ? local.y < 64 : local.y > bounds.height - 64 { return nil }
+        if hovered, Self.hoverButtonRects(in: bounds, flipped: isFlipped).contains(where: { $0.contains(local) }) { return nil }
         return super.hitTest(point)
+    }
+
+    /// Frames of HoverControls' three buttons: 18 pt circles, 3 pt apart, inset 2 pt from the top trailing corner.
+    static func hoverButtonRects(in bounds: NSRect, flipped: Bool) -> [NSRect] {
+        (0..<3).map { index in
+            let top = 2 + CGFloat(index) * (18 + 3)
+            let y = flipped ? top : bounds.height - top - 18
+            return NSRect(x: bounds.width - 2 - 18, y: y, width: 18, height: 18)
+        }
     }
 
     override func updateTrackingAreas() {

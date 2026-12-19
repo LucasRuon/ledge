@@ -82,7 +82,11 @@ final class HotKeyCenter {
                      EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
         InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
             let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
-            let now = ProcessInfo.processInfo.systemUptime
+            // When the key actually went down or up (same clock as systemUptime), even if the
+            // main thread was busy and the events queued up.
+            let uptime = ProcessInfo.processInfo.systemUptime
+            let stamp = GetEventTime(event)
+            let now = stamp > 0 && stamp <= uptime ? stamp : uptime
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     let center = HotKeyCenter.shared

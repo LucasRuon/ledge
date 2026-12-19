@@ -131,6 +131,12 @@ enum SelfTest {
         gesture.press(at: 3.9); gesture.release(at: 4)
         check(log.last == "tap", "a press right after a long press is a tap, not a double tap")
 
+        // Hover buttons leave the gaps between them to the item (drag can start there)
+        let tileBounds = NSRect(x: 0, y: 0, width: 92, height: 114)
+        let rects = TileMouseView.hoverButtonRects(in: tileBounds, flipped: false)
+        check(rects.count == 3 && rects[0].contains(NSPoint(x: 81, y: 103)), "the first hover button sits at the top trailing corner")
+        check(!rects.contains { $0.contains(NSPoint(x: 81, y: 92.5)) }, "the gap between hover buttons still belongs to the item")
+
         // Auto-hide defaults
         let freshPrefs = Preferences(defaults: UserDefaults(suiteName: "ledge-selftest-ah-\(UUID().uuidString)")!)
         check(freshPrefs.autoHide && freshPrefs.edgeReveal, "the shelf hides when not dragging, and the edge brings it back, by default")
