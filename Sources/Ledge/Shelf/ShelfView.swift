@@ -44,6 +44,8 @@ struct ShelfView: View {
                                         }
                                     }
                                     .help(item.title)
+                                    .modifier(TileAccessibility(item: item, store: store, controller: controller,
+                                                                selected: store.selection.contains(item.id)))
                                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                             }
                         }
@@ -86,6 +88,7 @@ private struct EmptyDropHint: View {
         }
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -140,6 +143,7 @@ private struct HoverControls: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
         .help(help)
+        .accessibilityLabel(Text(help))
     }
 }
 
@@ -154,11 +158,13 @@ private struct Footer: View {
                     .frame(width: 22, height: 22)
             }
             .help(String(localized: "Remove all (pinned items stay). ⌘Z brings them back."))
+            .accessibilityLabel(Text("Remove All"))
 
             Spacer(minLength: 0)
             Text(verbatim: "\(store.items.count)")
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)
+                .accessibilityLabel(Text(String(format: String(localized: "%lld items"), store.items.count)))
             Spacer(minLength: 0)
 
             Button { controller.showMainMenu() } label: {
@@ -166,10 +172,35 @@ private struct Footer: View {
                     .frame(width: 22, height: 22)
             }
             .help(String(localized: "More"))
+            .accessibilityLabel(Text("More"))
         }
         .buttonStyle(.glass)
         .controlSize(.small)
         .labelStyle(.iconOnly)
+    }
+}
+
+/// VoiceOver: one element per item, named by what it is, with the hover buttons and menu as actions.
+private struct TileAccessibility: ViewModifier {
+    let item: ShelfItem
+    @ObservedObject var store: ShelfStore
+    let controller: ShelfController
+    let selected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(item.accessibilityDescription))
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityHint(Text("Drag it out, or use the actions to open, preview or remove it."))
+            .accessibilityAction { controller.open([item.id]) }
+            .accessibilityAction(named: Text("Open")) { controller.open([item.id]) }
+            .accessibilityAction(named: Text("Quick Look")) { controller.quickLook(item.id) }
+            .accessibilityAction(named: Text("Show in Finder")) { controller.reveal([item.id]) }
+            .accessibilityAction(named: Text("Copy")) { controller.copy([item.id]) }
+            .accessibilityAction(named: item.pinned ? Text("Unpin") : Text("Pin")) { store.togglePin([item.id]) }
+            .accessibilityAction(named: Text("Split Stack")) { if item.isStack { store.split(item.id) } }
+            .accessibilityAction(named: Text("Remove")) { store.remove([item.id]) }
     }
 }
 

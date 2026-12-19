@@ -147,6 +147,8 @@ final class Preferences: ObservableObject {
         static let alternateFormat = "alternateImageFormat"
         static let reduceMotion = "reduceMotion"
         static let welcomed = "welcomed"
+        static let checkForUpdates = "checkForUpdates"
+        static let lastUpdateCheck = "lastUpdateCheck"
     }
 
     let defaults: UserDefaults
@@ -176,6 +178,7 @@ final class Preferences: ObservableObject {
             Key.haptics: true,
             Key.alternateFormat: AlternateFormat.none.rawValue,
             Key.reduceMotion: false,
+            Key.checkForUpdates: false, // Ledge stays offline unless you turn this on
         ])
         observer = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: defaults, queue: .main
@@ -202,6 +205,7 @@ final class Preferences: ObservableObject {
     var forceClick: ForceClickAction { value(Key.forceClick, .quickLook) }
     var haptics: Bool { defaults.bool(forKey: Key.haptics) }
     var alternateFormat: AlternateFormat { value(Key.alternateFormat, .none) }
+    var checkForUpdates: Bool { defaults.bool(forKey: Key.checkForUpdates) }
     /// The app's own switch or the system's Reduce Motion.
     var reduceMotion: Bool {
         defaults.bool(forKey: Key.reduceMotion) || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion

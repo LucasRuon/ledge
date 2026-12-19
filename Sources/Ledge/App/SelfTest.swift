@@ -150,6 +150,32 @@ enum SelfTest {
         check(freshPrefs.appearance == .system && freshPrefs.growWithItems && freshPrefs.haptics
               && freshPrefs.forceClick == .quickLook && freshPrefs.alternateFormat == .none,
               "appearance, sizing, haptics, force click and image format have sensible defaults")
+        check(!freshPrefs.checkForUpdates, "update checks are off by default (no network unless turned on)")
+
+        // Update check: version order and what GitHub's answer may contain
+        check(UpdateChecker.isNewer("0.10.0", than: "0.9.1") && UpdateChecker.isNewer("1.0.1", than: "1.0")
+                && !UpdateChecker.isNewer("1.0", than: "1.0.0") && !UpdateChecker.isNewer("0.4.0", than: "0.5.0"),
+              "release versions compare as numbers")
+        func release(_ fields: [String: Any]) -> UpdateChecker.Release? {
+            UpdateChecker.parse((try? JSONSerialization.data(withJSONObject: fields)) ?? Data())
+        }
+        let page = "https://github.com/LucasRuon/ledge/releases/tag/v0.6.0"
+        check(release(["tag_name": "v0.6.0", "html_url": page]) == .init(version: "0.6.0", page: URL(string: page)!),
+              "a GitHub release gives its version and page")
+        check(release(["tag_name": "v0.6.0", "html_url": "https://evil.example/ledge/releases/"]) == nil
+                && release(["tag_name": "v0.6.0", "html_url": "https://github.com/LucasRuon/ledge/releases/../../other"]) == nil
+                && release(["tag_name": "v0.6.0", "html_url": "https://github.com/LucasRuon/ledge/releases.evil.example/x"]) == nil,
+              "release pages outside Ledge's GitHub releases are refused")
+        check(release(["tag_name": "v0.6.0-beta", "html_url": page]) == nil
+                && release(["tag_name": "v0.6.0", "html_url": page, "prerelease": true]) == nil,
+              "pre-releases and odd tags are ignored")
+
+        // VoiceOver
+        var described = ShelfItem(content: .link("https://example.com/a"))
+        described.pinned = true
+        check(described.accessibilityDescription.contains("https://example.com/a")
+                && described.accessibilityDescription.contains(String(localized: "pinned")),
+              "VoiceOver reads what an item is and whether it is pinned")
 
         // Alternate image format on drag out
         let png = temp.appendingPathComponent("pic.png")

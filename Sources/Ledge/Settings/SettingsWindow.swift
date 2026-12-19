@@ -84,6 +84,8 @@ private struct GeneralSettings: View {
                 }
             }
 
+            UpdatesSection()
+
             Section {
                 Picker(String(localized: "Language"), selection: $language) {
                     ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
@@ -253,14 +255,76 @@ private struct AdvancedSettings: View {
     }
 }
 
+// MARK: - Updates
+
+private struct UpdatesSection: View {
+    @AppStorage(Preferences.Key.checkForUpdates) private var checkForUpdates = false
+    @ObservedObject private var checker = UpdateChecker.shared
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $checkForUpdates) {
+                Text("Check for updates once a day")
+                Text("Asks GitHub for the latest release. Nothing else is sent, and Ledge never installs anything on its own.")
+            }
+            LabeledContent {
+                HStack(spacing: 8) {
+                    if checker.status == .checking { ProgressView().controlSize(.small) }
+                    Button(String(localized: "Check Now")) { Task { await checker.check() } }
+                        .disabled(checker.status == .checking)
+                }
+            } label: {
+                Text(String(format: String(localized: "Version %@"), checker.currentVersion))
+                switch checker.status {
+                case .upToDate: Text("Ledge is up to date.")
+                case .failed: Text("Could not reach GitHub. Try again later.")
+                case .available(let release):
+                    Button(String(format: String(localized: "Ledge %@ Is Available…"), release.version)) {
+                        NSWorkspace.shared.open(release.page)
+                    }
+                    .buttonStyle(.link)
+                default: EmptyView()
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Extensions
 
 private struct ExtensionsSettings: View {
     @State private var pdfInstalled = Integrations.isPDFServiceInstalled
+    @State private var shareEnabled = Integrations.isShareExtensionEnabled
     @State private var error: String?
 
     var body: some View {
         Form {
+            Section {
+                LabeledContent {
+                    if shareEnabled {
+                        Label(String(localized: "On"), systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    } else {
+                        Button(String(localized: "Turn On…")) { Integrations.openShareExtensionSettings() }
+                            .buttonStyle(.glassProminent)
+                    }
+                } label: {
+                    Text("Share › Ledge")
+                    Text(shareEnabled
+                         ? String(localized: "Share files, links, text and images to Ledge from any app's share menu.")
+                         : String(localized: "Off. Turn on Ledge in System Settings › General › Login Items & Extensions › Sharing."))
+                }
+            }
+
+            Section {
+                LabeledContent {
+                    Button(String(localized: "Open Shortcuts")) { Integrations.openShortcuts() }
+                } label: {
+                    Text("Shortcuts actions")
+                    Text("Search for “Ledge” in the Shortcuts app. “Show Ledge” and “Add clipboard to Ledge” also work in Spotlight and with Siri.")
+                }
+            }
+
             Section {
                 LabeledContent {
                     Button(pdfInstalled ? String(localized: "Remove") : String(localized: "Install")) { togglePDF() }
@@ -287,6 +351,10 @@ private struct ExtensionsSettings: View {
             }
         }
         .formStyle(.grouped)
+        // Coming back from System Settings: show the new state.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            shareEnabled = Integrations.isShareExtensionEnabled
+        }
     }
 
     private func togglePDF() {

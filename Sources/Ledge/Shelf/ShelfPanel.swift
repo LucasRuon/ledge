@@ -34,6 +34,7 @@ final class ShelfPanel: NSPanel, NSServicesMenuRequestor {
         isReleasedWhenClosed = false
         animationBehavior = .none
         isMovable = false
+        setAccessibilityTitle(String(localized: "Ledge Shelf"))
     }
 
     override var canBecomeKey: Bool { true }
