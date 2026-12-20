@@ -29,67 +29,44 @@
   <main id="top">
     <section class="wrap hero">
       <div class="intro">
-        <p class="eyebrow" data-pt="Para macOS 26 ou mais recente">For macOS 26 and later</p>
-        <h1><span data-pt="Arraste.">Drag.</span> <span data-pt="Solte.">Drop.</span> <span class="accent" data-pt="Vá aonde quiser.">Go anywhere.</span></h1>
+        <h1><span data-pt="Arraste.">Drag.</span> <span data-pt="Solte.">Drop.</span> <span data-pt="Vá aonde quiser.">Go anywhere.</span></h1>
         <p class="lead" data-pt="O Ledge é uma prateleira de vidro na borda da tela. Solte arquivos, textos e links nela, troque de janela, de Space ou de app em tela cheia, e arraste tudo para fora quando chegar.">Ledge is a glass shelf at the edge of your screen. Drop files, text and links on it, switch windows, Spaces or full-screen apps, then drag everything out when you get there.</p>
         <div class="actions">
           <a class="download" href="https://github.com/LucasRuon/ledge/releases/latest">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
             <span data-pt="Baixar para Mac">Download for Mac</span>
           </a>
           <a class="text-link" href="https://github.com/LucasRuon/ledge" data-pt="Código no GitHub">Source on GitHub</a>
         </div>
-        <p class="note" data-pt="Grátis, de código aberto e sem rastreamento.">Free, open source and no tracking.</p>
+        <p class="note" data-pt="Grátis e de código aberto · macOS 26 ou mais recente, Apple Silicon · Sem rastreamento">Free and open source · macOS 26 or later, Apple Silicon · No tracking</p>
       </div>
 
-      <div class="desk" aria-hidden="true">
-        <div class="window">
-          <div class="dots"><i></i><i></i><i></i></div>
-          <div class="file f1"></div><div class="file f2"></div><div class="file f3"></div>
-        </div>
-        <div class="shelf glass">
-          <div class="tile"><div class="stack"><b></b><b></b><b></b></div><span data-pt="3 itens">3 items</span><em>3</em></div>
-          <div class="tile"><div class="snippet" data-pt="Reunião às 15h — leve o contrato assinado">Meeting at 3 pm — bring the signed contract</div><span data-pt="Trecho">Snippet</span></div>
-          <div class="tile"><div class="link">⌁</div><span>github.com</span></div>
-          <div class="tile ghost"><div class="drop">↓</div><span data-pt="Solte aqui">Drop here</span></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="wrap" id="screenshots">
-      <h2 data-pt="Na prática">See it</h2>
-      <div class="shots">
-        <figure class="shot shot-shelf">
-          <picture>
-            <source srcset="images/shelf-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="images/shelf-light.png" alt="The Ledge shelf with a stack of photos, a PDF, a text snippet, a link and an image" data-pt-alt="A prateleira do Ledge com uma pilha de fotos, um PDF, um trecho de texto, um link e uma imagem" loading="lazy">
-          </picture>
-          <figcaption data-pt="A prateleira: pilhas, prévias, textos e links.">The shelf: stacks, previews, text and links.</figcaption>
-        </figure>
-        <figure class="shot shot-settings">
-          <picture>
-            <source srcset="images/settings-en-dark.png" data-pt-srcset="images/settings-pt-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="images/settings-en-light.png" data-pt-src="images/settings-pt-light.png" alt="Ledge Settings, General tab" data-pt-alt="Ajustes do Ledge, aba Geral" loading="lazy">
-          </picture>
-          <figcaption data-pt="Ajustes em cinco abas, em inglês ou português.">Settings in five tabs, in English or Portuguese.</figcaption>
-        </figure>
+      <div class="scene" id="screenshots">
+        <picture class="scene-window">
+          <source srcset="images/settings-en-dark.png" data-pt-srcset="images/settings-pt-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="images/settings-en-light.png" data-pt-src="images/settings-pt-light.png" width="580" height="612" alt="Ledge Settings, General tab" data-pt-alt="Ajustes do Ledge, aba Geral">
+        </picture>
+        <picture class="scene-shelf">
+          <source srcset="images/shelf-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="images/shelf-light.png" width="190" height="874" alt="The Ledge shelf with a stack of photos, a PDF, a text snippet, a link and an image" data-pt-alt="A prateleira do Ledge com uma pilha de fotos, um PDF, um trecho de texto, um link e uma imagem">
+        </picture>
       </div>
     </section>
 
     <section class="wrap" id="how">
       <h2 data-pt="Como funciona">How it works</h2>
       <ol class="steps">
-        <li class="glass">
+        <li>
           <strong>1</strong>
           <h3 data-pt="Comece a arrastar">Start dragging</h3>
           <p data-pt="Pegue um arquivo no Finder, uma imagem no navegador ou um trecho de texto. O Ledge aparece sozinho na borda da tela.">Pick up a file in Finder, an image in your browser or a bit of text. Ledge slides in at the edge of the screen.</p>
         </li>
-        <li class="glass">
+        <li>
           <strong>2</strong>
           <h3 data-pt="Solte na prateleira">Drop it on the shelf</h3>
           <p data-pt="Seu mouse fica livre. Abra outra pasta, mude de Space, entre num app em tela cheia: a prateleira vai junto.">Your mouse is free again. Open another folder, change Spaces, enter a full-screen app: the shelf comes along.</p>
         </li>
-        <li class="glass">
+        <li>
           <strong>3</strong>
           <h3 data-pt="Arraste para fora">Drag it out</h3>
           <p data-pt="Leve o item para o destino. Vários arquivos soltos juntos viram uma pilha e saem juntos.">Pull the item into its destination. Files dropped together form a stack and leave together.</p>
@@ -100,31 +77,31 @@
     <section class="wrap" id="features">
       <h2 data-pt="Recursos">Features</h2>
       <div class="grid">
-        <article class="glass"><h3 data-pt="Liquid Glass nativo">Native Liquid Glass</h3><p data-pt="Feito em SwiftUI com o material de vidro do macOS 26. Combina com o sistema no modo claro e no escuro.">Built in SwiftUI with the macOS 26 glass material. It fits the system in light and dark mode.</p></article>
-        <article class="glass"><h3 data-pt="Do seu jeito">Your way</h3><p data-pt="Apareça quando um arraste começa, ao lado do ponteiro, só na borda da tela ou só com um atalho. Esquerda ou direita, topo, centro ou base.">Show up when a drag starts, next to the pointer, only at the screen edge or only with a shortcut. Left or right, top, center or bottom.</p></article>
-        <article class="glass"><h3 data-pt="Pilhas">Stacks</h3><p data-pt="Arquivos soltos juntos viram uma pilha. Separe quando precisar de um só, ou junte itens soltos.">Files dropped together become a stack. Split it when you need just one, or merge loose items.</p></article>
-        <article class="glass"><h3 data-pt="Visualização Rápida">Quick Look</h3><p data-pt="Prévias no lugar de ícones. Aperte espaço para ver qualquer item em tamanho grande.">Previews instead of icons. Press Space to see any item full size.</p></article>
-        <article class="glass"><h3 data-pt="Fixe o que importa">Pin what matters</h3><p data-pt="Itens fixados ficam na prateleira mesmo depois de arrastados ou de “Remover tudo”. ⌘Z traz de volta o que você tirou.">Pinned items stay put after you drag them out or remove everything. ⌘Z brings back what you removed.</p></article>
-        <article class="glass"><h3 data-pt="Por referência">By reference</h3><p data-pt="Arquivos continuam onde estão. O Ledge segue o arquivo mesmo se você renomear ou mover.">Files stay where they are. Ledge follows a file even if you rename or move it.</p></article>
-        <article class="glass"><h3 data-pt="Vários jeitos de adicionar">Many ways in</h3><p data-pt="Compartilhar › Ledge em qualquer app, menu Serviços, “Abrir com › Ledge” no Finder, o ícone da barra de menus, ⌘V na prateleira ou ⌘C duas vezes.">Share › Ledge from any app, the Services menu, Finder’s “Open With › Ledge”, the menu bar icon, ⌘V on the shelf, or ⌘C twice.</p></article>
-        <article class="glass"><h3 data-pt="Atalhos e automação">Shortcuts and automation</h3><p data-pt="Ações no app Atalhos, no Spotlight e na Siri: adicionar arquivos, texto, links ou a área de transferência, mostrar, restaurar, limpar e obter os arquivos. Links ledge:// para scripts.">Actions in Shortcuts, Spotlight and Siri: add files, text, links or the clipboard, show, restore, clear and get the files. ledge:// links for scripts.</p></article>
-        <article class="glass"><h3 data-pt="Organize sem sair dali">Organize in place</h3><p data-pt="Renomeie, mova ou copie arquivos para outra pasta direto da prateleira.">Rename files, or move and copy them to another folder, right from the shelf.</p></article>
-        <article class="glass"><h3 data-pt="Do iPhone e da impressão">From iPhone and print</h3><p data-pt="Importe fotos e digitalizações do iPhone ou iPad pela Câmera de Continuidade, ou mande PDFs de qualquer janela de impressão.">Import photos and scans from your iPhone or iPad with Continuity Camera, or send PDFs from any print dialog.</p></article>
-        <article class="glass"><h3 data-pt="Apps ignorados">Ignored apps</h3><p data-pt="Escolha apps em que a prateleira não deve aparecer, ou segure fn durante o arraste.">Pick apps where the shelf should stay away, or hold fn while you drag.</p></article>
-        <article class="glass"><h3 data-pt="Privado e acessível">Private and accessible</h3><p data-pt="Sem análises, sem contas, sem internet (só uma verificação opcional de versão nova). Funciona com o VoiceOver.">No analytics, no accounts, no network (except an optional check for new versions). Works with VoiceOver.</p></article>
-        <article class="glass"><h3 data-pt="Inglês e português">English and Portuguese</h3><p data-pt="Segue o idioma do macOS ou o que você escolher em Ajustes.">Follows your macOS language, or the one you choose in Settings.</p></article>
+        <article><h3 data-pt="Liquid Glass nativo">Native Liquid Glass</h3><p data-pt="Feito em SwiftUI com o material de vidro do macOS 26. Combina com o sistema no modo claro e no escuro.">Built in SwiftUI with the macOS 26 glass material. It fits the system in light and dark mode.</p></article>
+        <article><h3 data-pt="Do seu jeito">Your way</h3><p data-pt="Apareça quando um arraste começa, ao lado do ponteiro, só na borda da tela ou só com um atalho. Esquerda ou direita, topo, centro ou base.">Show up when a drag starts, next to the pointer, only at the screen edge or only with a shortcut. Left or right, top, center or bottom.</p></article>
+        <article><h3 data-pt="Pilhas">Stacks</h3><p data-pt="Arquivos soltos juntos viram uma pilha. Separe quando precisar de um só, ou junte itens soltos.">Files dropped together become a stack. Split it when you need just one, or merge loose items.</p></article>
+        <article><h3 data-pt="Visualização Rápida">Quick Look</h3><p data-pt="Prévias no lugar de ícones. Aperte espaço para ver qualquer item em tamanho grande.">Previews instead of icons. Press Space to see any item full size.</p></article>
+        <article><h3 data-pt="Fixe o que importa">Pin what matters</h3><p data-pt="Itens fixados ficam na prateleira mesmo depois de arrastados ou de “Remover tudo”. ⌘Z traz de volta o que você tirou.">Pinned items stay put after you drag them out or remove everything. ⌘Z brings back what you removed.</p></article>
+        <article><h3 data-pt="Por referência">By reference</h3><p data-pt="Arquivos continuam onde estão. O Ledge segue o arquivo mesmo se você renomear ou mover.">Files stay where they are. Ledge follows a file even if you rename or move it.</p></article>
+        <article><h3 data-pt="Vários jeitos de adicionar">Many ways in</h3><p data-pt="Compartilhar › Ledge em qualquer app, menu Serviços, “Abrir com › Ledge” no Finder, o ícone da barra de menus, ⌘V na prateleira ou ⌘C duas vezes.">Share › Ledge from any app, the Services menu, Finder’s “Open With › Ledge”, the menu bar icon, ⌘V on the shelf, or ⌘C twice.</p></article>
+        <article><h3 data-pt="Atalhos e automação">Shortcuts and automation</h3><p data-pt="Ações no app Atalhos, no Spotlight e na Siri: adicionar arquivos, texto, links ou a área de transferência, mostrar, restaurar, limpar e obter os arquivos. Links ledge:// para scripts.">Actions in Shortcuts, Spotlight and Siri: add files, text, links or the clipboard, show, restore, clear and get the files. ledge:// links for scripts.</p></article>
+        <article><h3 data-pt="Organize sem sair dali">Organize in place</h3><p data-pt="Renomeie, mova ou copie arquivos para outra pasta direto da prateleira.">Rename files, or move and copy them to another folder, right from the shelf.</p></article>
+        <article><h3 data-pt="Do iPhone e da impressão">From iPhone and print</h3><p data-pt="Importe fotos e digitalizações do iPhone ou iPad pela Câmera de Continuidade, ou mande PDFs de qualquer janela de impressão.">Import photos and scans from your iPhone or iPad with Continuity Camera, or send PDFs from any print dialog.</p></article>
+        <article><h3 data-pt="Apps ignorados">Ignored apps</h3><p data-pt="Escolha apps em que a prateleira não deve aparecer, ou segure fn durante o arraste.">Pick apps where the shelf should stay away, or hold fn while you drag.</p></article>
+        <article><h3 data-pt="Privado e acessível">Private and accessible</h3><p data-pt="Sem análises, sem contas, sem internet (só uma verificação opcional de versão nova). Funciona com o VoiceOver.">No analytics, no accounts, no network (except an optional check for new versions). Works with VoiceOver.</p></article>
+        <article><h3 data-pt="Inglês e português">English and Portuguese</h3><p data-pt="Segue o idioma do macOS ou o que você escolher em Ajustes.">Follows your macOS language, or the one you choose in Settings.</p></article>
       </div>
     </section>
 
     <section class="wrap" id="install">
       <h2 data-pt="Instalação">Install</h2>
       <div class="split">
-        <div class="glass card">
+        <div class="card">
           <h3 data-pt="Baixe o app">Download the app</h3>
           <p data-pt="Baixe a versão mais recente, abra o .dmg e arraste o Ledge para Aplicativos. Na primeira vez, autorize em Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim.">Get the latest release, open the .dmg and drag Ledge to Applications. The first time, allow it in System Settings › Privacy &amp; Security › Open Anyway.</p>
           <a class="download small" href="https://github.com/LucasRuon/ledge/releases/latest" data-pt="Versões no GitHub">Releases on GitHub</a>
         </div>
-        <div class="glass card">
+        <div class="card">
           <h3 data-pt="Ou compile">Or build it</h3>
           <p data-pt="Precisa do Xcode 26 ou mais recente.">Requires Xcode 26 or later.</p>
           <pre class="terminal"><code>git clone https://github.com/LucasRuon/ledge
