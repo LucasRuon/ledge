@@ -76,23 +76,38 @@ enum PasteboardImporter {
     private static func receive(_ promises: [NSFilePromiseReceiver], into store: ShelfStore, stack: Bool) {
         let folder = store.inbox.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let group = DispatchGroup()
-        let lock = NSLock()
-        var received: [URL] = []
-        for promise in promises {
-            for _ in promise.fileNames.isEmpty ? [""] : promise.fileNames { group.enter() }
+        let batch = PromiseBatch(count: promises.count) { urls in store.add(files: urls, stack: stack) }
+        for (index, promise) in promises.enumerated() {
             promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: promiseQueue) { url, error in
-                if error == nil {
-                    lock.lock(); received.append(url); lock.unlock()
-                }
-                group.leave()
+                let file = error == nil ? url : nil
+                DispatchQueue.main.async { MainActor.assumeIsolated { batch.received(file, from: index) } }
             }
         }
-        group.notify(queue: .main) {
-            MainActor.assumeIsolated {
-                let urls = received.sorted { $0.lastPathComponent < $1.lastPathComponent }
-                if !urls.isEmpty { store.add(files: urls, stack: stack) }
-            }
+    }
+}
+
+/// Collects the files of several promises into one addition. AppKit does not guarantee how many files each
+/// promise delivers (`fileNames` can be empty before receiving), so the batch closes once every promise has
+/// answered at least once; anything later is added on its own instead of crashing or stalling the batch.
+@MainActor
+final class PromiseBatch {
+    private var waiting: Set<Int>
+    private var files: [URL] = []
+    private let add: ([URL]) -> Void
+
+    init(count: Int, add: @escaping ([URL]) -> Void) {
+        waiting = Set(0..<count)
+        self.add = add
+    }
+
+    func received(_ file: URL?, from index: Int) {
+        let closed = waiting.isEmpty
+        waiting.remove(index)
+        if closed {
+            if let file { add([file]) }
+            return
         }
+        if let file { files.append(file) }
+        if waiting.isEmpty, !files.isEmpty { add(files.sorted { $0.lastPathComponent < $1.lastPathComponent }) }
     }
 }
