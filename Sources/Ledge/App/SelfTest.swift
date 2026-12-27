@@ -83,6 +83,28 @@ enum SelfTest {
               && pbStore.items.first?.fileURLs.first.map { FileManager.default.fileExists(atPath: $0.path) } == true,
               "inbox cleanup removes only unreferenced files")
 
+        // File promises (Photos, Mail) are received into a subfolder of the inbox
+        let promiseFolder = pbStore.inbox.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let unusedFolder = pbStore.inbox.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let promised = promiseFolder.appendingPathComponent("photo.jpg")
+        for folder in [promiseFolder, unusedFolder] {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? Data([1]).write(to: folder.appendingPathComponent("photo.jpg"))
+        }
+        pbStore.add(files: [promised], stack: false)
+        pbStore.cleanInbox()
+        check(FileManager.default.fileExists(atPath: promised.path), "inbox cleanup keeps files received from promises")
+        check(!FileManager.default.fileExists(atPath: unusedFolder.path), "inbox cleanup removes unused promise folders")
+
+        // Promises may answer more than once, or with an error
+        var batches: [[String]] = []
+        let batch = PromiseBatch(count: 2) { batches.append($0.map(\.lastPathComponent)) }
+        batch.received(files[2], from: 0)
+        batch.received(nil, from: 0)
+        batch.received(files[1], from: 1)
+        batch.received(files[2], from: 1)
+        check(batches == [["file2.txt", "file3.txt"], ["file3.txt"]], "extra or failed promise answers neither crash nor stall")
+
         // Aliases resolve to the original file
         let aliasURL = temp.appendingPathComponent("alias-to-file2")
         if let data = try? files[1].bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil) {

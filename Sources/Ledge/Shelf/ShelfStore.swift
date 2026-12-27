@@ -186,7 +186,10 @@ final class ShelfStore: ObservableObject {
         let used = Set(items.flatMap(\.fileURLs).map(\.standardizedFileURL.path))
             .union(lastRemoved.flatMap(\.fileURLs).map(\.standardizedFileURL.path))
         let files = (try? FileManager.default.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil)) ?? []
-        for file in files where !used.contains(file.standardizedFileURL.path) {
+        // File promises live in a subfolder (Inbox/<UUID>/file): keep the folder while any file in it is used.
+        for file in files where !used.contains(where: {
+            $0 == file.standardizedFileURL.path || $0.hasPrefix(file.standardizedFileURL.path + "/")
+        }) {
             try? FileManager.default.removeItem(at: file)
         }
     }
